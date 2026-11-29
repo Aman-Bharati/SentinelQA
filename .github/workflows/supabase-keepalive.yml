@@ -1,0 +1,35 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every 5 days at 00:00 UTC to keep the Supabase Free database active
+    - cron: "0 0 */5 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping Supabase Database
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Send lightweight PostgREST query
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Error: Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in GitHub Repository Secrets."
+            exit 1
+          fi
+
+          BASE_URL="${SUPABASE_URL%/}"
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            "${BASE_URL}/rest/v1/projects?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+
+          echo "Supabase REST response status: ${STATUS}"
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "Keep-alive ping failed with HTTP ${STATUS}"
+            exit 1
+          fi

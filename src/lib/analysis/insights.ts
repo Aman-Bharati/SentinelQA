@@ -31,7 +31,7 @@ export function generateInsights(
     insights.push({
       type: "strength",
       category: "Heading Structure",
-      message: "Exactly one H1 tag found — ideal for SEO hierarchy.",
+      message: "Exactly one H1 tag found- ideal for SEO hierarchy.",
       severity: "low",
     });
   }
@@ -58,7 +58,7 @@ export function generateInsights(
     insights.push({
       type: "strength",
       category: "Social Sharing",
-      message: "Open Graph tags are present — link previews will render well on social platforms.",
+      message: "Open Graph tags are present- link previews will render well on social platforms.",
       severity: "low",
     });
   }
@@ -74,7 +74,7 @@ export function generateInsights(
     insights.push({
       type: "strength",
       category: "Internal Linking",
-      message: `${parsed.links.internal} internal links found — good for crawlability and PageRank flow.`,
+      message: `${parsed.links.internal} internal links found- good for crawlability and PageRank flow.`,
       severity: "low",
     });
   }
@@ -93,21 +93,21 @@ export function generateInsights(
     insights.push({
       type: "weakness",
       category: "Title Tag",
-      message: "No title tag detected. This is critical — every page needs a unique, descriptive title.",
+      message: "No title tag detected. This is critical- every page needs a unique, descriptive title.",
       severity: "high",
     });
   } else if (parsed.title.length > 60) {
     insights.push({
       type: "weakness",
       category: "Title Tag",
-      message: `Title tag is ${parsed.title.length} characters — likely truncated in search results. Keep under 60.`,
+      message: `Title tag is ${parsed.title.length} characters- likely truncated in search results. Keep under 60.`,
       severity: "medium",
     });
   } else if (parsed.title.length < 30 && parsed.title.length > 0) {
     insights.push({
       type: "weakness",
       category: "Title Tag",
-      message: `Title tag is only ${parsed.title.length} characters — too short to include target keywords.`,
+      message: `Title tag is only ${parsed.title.length} characters- too short to include target keywords.`,
       severity: "medium",
     });
   }
@@ -123,14 +123,14 @@ export function generateInsights(
     insights.push({
       type: "weakness",
       category: "Meta Description",
-      message: `Meta description is ${parsed.metaDescription.length} chars — truncated in SERPs. Keep under 160.`,
+      message: `Meta description is ${parsed.metaDescription.length} chars- truncated in SERPs. Keep under 160.`,
       severity: "medium",
     });
   } else if (parsed.metaDescription.length < 70 && parsed.metaDescription.length > 0) {
     insights.push({
       type: "weakness",
       category: "Meta Description",
-      message: `Meta description is only ${parsed.metaDescription.length} chars — too short to be compelling.`,
+      message: `Meta description is only ${parsed.metaDescription.length} chars- too short to be compelling.`,
       severity: "low",
     });
   }
@@ -146,7 +146,7 @@ export function generateInsights(
     insights.push({
       type: "weakness",
       category: "Heading Structure",
-      message: `${h1s.length} H1 tags found — use exactly one H1 per page for clear topical focus.`,
+      message: `${h1s.length} H1 tags found- use exactly one H1 per page for clear topical focus.`,
       severity: "medium",
     });
   }
@@ -172,7 +172,7 @@ export function generateInsights(
     insights.push({
       type: "weakness",
       category: "Content Volume",
-      message: `${parsed.wordCount} words — decent but could be expanded. 600+ words typically rank better.`,
+      message: `${parsed.wordCount} words- decent but could be expanded. 600+ words typically rank better.`,
       severity: "low",
     });
   }
@@ -229,7 +229,7 @@ export function generateInsights(
     insights.push({
       type: "weakness",
       category: "Keyword Stuffing",
-      message: `"${overusedWords[0].word}" appears ${overusedWords[0].count} times (${overusedWords[0].density}% density) — risk of keyword stuffing. Naturally vary your language.`,
+      message: `"${overusedWords[0].word}" appears ${overusedWords[0].count} times (${overusedWords[0].density}% density)- risk of keyword stuffing. Naturally vary your language.`,
       severity: overusedWords[0].density > 6 ? "high" : "medium",
     });
   }
@@ -238,7 +238,7 @@ export function generateInsights(
     insights.push({
       type: "weakness",
       category: "Readability",
-      message: `Flesch reading ease is ${readabilityScore} — content may be hard to read. Simplify sentences and use shorter words.`,
+      message: `Flesch reading ease is ${readabilityScore}- content may be hard to read. Simplify sentences and use shorter words.`,
       severity: "medium",
     });
   }
@@ -298,7 +298,7 @@ export function generateInsights(
       insights.push({
         type: "recommendation",
         category: "Anchor Text",
-        message: `Generic anchor text "${hint}" detected — replace with descriptive, keyword-rich anchor text.`,
+        message: `Generic anchor text "${hint}" detected- replace with descriptive, keyword-rich anchor text.`,
         severity: "low",
       });
       break;

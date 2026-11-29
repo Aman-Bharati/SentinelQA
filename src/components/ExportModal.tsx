@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { X, Download, Printer, Copy, Check, Sparkles, Lock } from "lucide-react";
+import { X, Download, Printer, Copy, Check, Sparkles /*, Lock*/ } from "lucide-react";
 import type { WebsiteAudit } from "../types";
 import { analyzePage } from "../lib/analyzer";
 import { downloadReport } from "../lib/reportGenerator";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
-import { getTierLimits } from "../lib/subscription";
-import { UpgradeModal } from "./UpgradeModal";
+// Payments/subscriptions currently disabled — uncomment for future use:
+// import { getTierLimits } from "../lib/subscription";
+// import { UpgradeModal } from "./UpgradeModal";
 
 interface ExportModalProps {
   audit: WebsiteAudit;
@@ -16,15 +17,16 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
   const [agencyName, setAgencyName] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [copied, setCopied] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [layout, setLayout] = useState<"complete" | "executive" | "technical">("complete");
-  const [userTier, setUserTier] = useState<string>("free");
-  const [userId, setUserId] = useState<string | null>(null);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [upgradeReason, setUpgradeReason] = useState("");
+  // Payments/subscriptions currently disabled — uncomment for future use:
+  // const [userTier, setUserTier] = useState<string>("free");
+  // const [userId, setUserId] = useState<string | null>(null);
+  // const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  // const [upgradeReason, setUpgradeReason] = useState("");
+  // const limits = getTierLimits(userTier);
 
-  const limits = getTierLimits(userTier);
-
-  // Load profile & tier from Supabase DB with fallback to localStorage
+  // Load white-label profile from Supabase DB with fallback to localStorage
   useEffect(() => {
     let isMounted = true;
     (async () => {
@@ -32,17 +34,17 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
         try {
           const { data: { user } } = await supabase.auth.getUser();
           if (user && isMounted) {
-            setUserId(user.id);
+            // setUserId(user.id);
             const { data, error: fetchErr } = await supabase
               .from("user_profiles")
-              .select("agency_name, agency_logo_url, subscription_tier")
+              .select("agency_name, agency_logo_url") // , subscription_tier
               .eq("user_id", user.id)
               .maybeSingle();
 
             if (data && !fetchErr && isMounted) {
               if (data.agency_name) setAgencyName(data.agency_name);
               if (data.agency_logo_url) setLogoUrl(data.agency_logo_url);
-              if (data.subscription_tier) setUserTier(data.subscription_tier);
+              // if (data.subscription_tier) setUserTier(data.subscription_tier);
               return;
             }
           }
@@ -90,18 +92,37 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
   };
 
   const handlePrint = () => {
-    if (!limits.canExportWhiteLabel && (agencyName || logoUrl)) {
-      setUpgradeReason("White-Label branding and custom PDFs require a Pro or Agency plan.");
-      setShowUpgradeModal(true);
-      return;
-    }
+    // Payments/subscriptions currently disabled — uncomment for future use:
+    // if (!limits.canExportWhiteLabel && (agencyName || logoUrl)) {
+    //   setUpgradeReason("White-Label branding and custom PDFs require a Pro or Agency plan.");
+    //   setShowUpgradeModal(true);
+    //   return;
+    // }
     handleSaveSettings();
     window.print();
   };
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
+    setShareError(null);
+    if (!audit.id || audit.id === "demo-audit-id") {
+      setShareError("Sign in and run an audit to generate a persistent shareable link.");
+      return;
+    }
+
+    if (isSupabaseConfigured) {
+      const { error: shareErr } = await supabase
+        .from("website_audits")
+        .update({ is_public: true })
+        .eq("id", audit.id);
+
+      if (shareErr) {
+        setShareError("Failed to enable public sharing for this audit.");
+        return;
+      }
+    }
+
     const shareUrl = `${window.location.origin}/share/audit/${audit.id}`;
-    navigator.clipboard.writeText(shareUrl);
+    await navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -138,6 +159,7 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
                 <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   White-Label Branding Settings
                 </h4>
+                {/* Payments/subscriptions currently disabled — uncomment for future use:
                 {!limits.canExportWhiteLabel && (
                   <button
                     onClick={() => {
@@ -150,6 +172,7 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
                     <span>Pro Feature</span>
                   </button>
                 )}
+                */}
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
@@ -227,7 +250,7 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
                 </div>
                 <span className="text-xs font-semibold text-slate-200 flex items-center gap-1">
                   Print PDF
-                  {!limits.canExportWhiteLabel && <Lock className="w-3 h-3 text-cyan-400" />}
+                  {/* {!limits.canExportWhiteLabel && <Lock className="w-3 h-3 text-cyan-400" />} */}
                 </span>
                 <span className="text-[10px] text-slate-500 mt-1">Save Professional PDF</span>
               </button>
@@ -248,16 +271,21 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
                 <span className="text-[10px] text-slate-500 mt-1">Copy Share URL</span>
               </button>
             </div>
+            {shareError && (
+              <p className="text-xs text-rose-400 text-center">{shareError}</p>
+            )}
           </div>
         </div>
       </div>
 
+      {/* Payments/subscriptions currently disabled — uncomment for future use:
       <UpgradeModal
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
         userId={userId}
         reason={upgradeReason}
       />
+      */}
     </>
   );
 }

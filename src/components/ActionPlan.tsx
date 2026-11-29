@@ -15,7 +15,7 @@ export function ActionPlan({ result }: ActionPlanProps) {
           <ListChecks className="w-4 h-4 text-cyan-400" />
           <h3 className="font-display font-semibold text-slate-100">Priority Action Plan</h3>
         </div>
-        <p className="text-sm text-emerald-400">No actions needed — your page is well optimized!</p>
+        <p className="text-sm text-emerald-400">No actions needed - your page is well optimized!</p>
       </div>
     );
   }
@@ -39,7 +39,7 @@ export function ActionPlan({ result }: ActionPlanProps) {
         <h3 className="font-display font-semibold text-slate-100">Priority Action Plan</h3>
       </div>
       <p className="text-xs text-slate-500 mb-5">
-        {actionPlan.length} steps to improve your SEO score. Follow in order — highest impact first.
+        {actionPlan.length} steps to improve your SEO score. Follow in order - highest impact first.
       </p>
 
       <div className="space-y-3">

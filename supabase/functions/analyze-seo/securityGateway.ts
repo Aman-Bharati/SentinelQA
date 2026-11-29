@@ -49,22 +49,29 @@ export function getRandomUserAgent(): string {
 }
 
 export function isPrivateIp(ip: string): boolean {
-  const trimmed = ip.trim().toLowerCase();
-  
+  let trimmed = ip.trim().toLowerCase();
+
+  // Strip IPv6 brackets and unwrap IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1)
+  trimmed = trimmed.replace(/^\[|\]$/g, "");
+  if (trimmed.startsWith("::ffff:")) {
+    trimmed = trimmed.slice(7);
+  }
+
   // IPv4 Checks
   if (/^[0-9.]+$/.test(trimmed)) {
-    if (trimmed.startsWith("127.")) return true; // Loopback
-    if (trimmed.startsWith("10.")) return true; // Class A Private
-    if (trimmed.startsWith("192.168.")) return true; // Class C Private
-    if (trimmed.startsWith("169.254.")) return true; // Link-local
-    if (trimmed.startsWith("172.")) { // Class B Private (172.16.x.x - 172.31.x.x)
-      const parts = trimmed.split(".");
-      if (parts.length >= 2) {
-        const second = parseInt(parts[1], 10);
-        if (second >= 16 && second <= 31) return true;
-      }
+    const parts = trimmed.split(".").map((p) => parseInt(p, 10));
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+      return true;
     }
-    if (trimmed === "0.0.0.0" || trimmed === "255.255.255.255") return true;
+    const [a, b] = parts;
+    if (a === 0) return true; // Current network (0.0.0.0/8)
+    if (a === 10) return true; // Class A Private
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT (100.64.0.0/10)
+    if (a === 127) return true; // Loopback
+    if (a === 169 && b === 254) return true; // Link-local / Cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // Class B Private
+    if (a === 192 && b === 168) return true; // Class C Private
+    if (trimmed === "255.255.255.255") return true;
   }
 
   // IPv6 Checks
@@ -155,7 +162,7 @@ export async function validateUrlSafe(urlString: string): Promise<{ safe: boolea
       return { safe: false, error: "Access Denied: Only HTTP and HTTPS protocols are allowed." };
     }
 
-    const hostname = url.hostname;
+    const hostname = url.hostname.toLowerCase();
     if (!hostname) {
       return { safe: false, error: "Access Denied: Invalid hostname." };
     }
@@ -164,9 +171,19 @@ export async function validateUrlSafe(urlString: string): Promise<{ safe: boolea
       return { safe: true, error: null };
     }
 
+    if (
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal")
+    ) {
+      return { safe: false, error: `Access Denied: Restricted hostname (${hostname}).` };
+    }
+
     // Direct IP evaluation
-    if (/^[0-9.]+$/.test(hostname) || hostname.includes(":")) {
-      if (isPrivateIp(hostname)) {
+    const strippedIp = hostname.replace(/^\[|\]$/g, "");
+    if (/^[0-9.]+$/.test(strippedIp) || strippedIp.includes(":")) {
+      if (isPrivateIp(strippedIp)) {
         return { safe: false, error: `Access Denied: Restricted IP space target (${hostname}).` };
       }
       return { safe: true, error: null };
@@ -175,8 +192,7 @@ export async function validateUrlSafe(urlString: string): Promise<{ safe: boolea
     // Resolve domain IPs to prevent DNS Rebinding / SSRF
     const ips = await resolveDnsIps(hostname);
     if (ips.length === 0) {
-      // If we cannot resolve DNS, let it pass to standard fetch, but flag as unsafe if IP resolves locally
-      return { safe: true, error: null };
+      return { safe: false, error: `Access Denied: Unable to resolve public DNS for ${hostname}.` };
     }
 
     for (const ip of ips) {

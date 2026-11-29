@@ -35,7 +35,7 @@ export function VerificationChecklist({ result }: VerificationChecklistProps) {
 
       <p className="text-xs text-slate-500 mb-4">
         Every check shows the expected value, the actual value found on your page, and whether it passed.
-        This is the raw data behind your SEO score — no black boxes.
+        This is the raw data behind your SEO score- no black boxes.
       </p>
 
       <div className="space-y-5">

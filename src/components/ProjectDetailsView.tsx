@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Globe, Play, Trash2, Loader2, Clock, Lock } from "lucide-react";
+import { Plus, Globe, Play, Trash2, Loader2, Clock /*, Lock*/ } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import type { Project, WebsiteAudit } from "../types";
 import { ScoreTrendChart } from "./ScoreTrendChart";
@@ -7,8 +7,9 @@ import { CompetitorPanel } from "./CompetitorPanel";
 import { HistoryRegressionPanel } from "./HistoryRegressionPanel";
 import { KeywordIntelligence } from "./KeywordIntelligence";
 import { HistoricalAuditList } from "./HistoricalAuditList";
-import { getTierLimits } from "../lib/subscription";
-import { UpgradeModal } from "./UpgradeModal";
+// Payments/subscriptions currently disabled — uncomment for future use:
+// import { getTierLimits } from "../lib/subscription";
+// import { UpgradeModal } from "./UpgradeModal";
 
 interface ProjectDetailsViewProps {
   onSelectAudit: (audit: WebsiteAudit) => void;
@@ -32,37 +33,35 @@ export function ProjectDetailsView({
   const [activeTab, setActiveTab] = useState<"history" | "competitors" | "keywords">("history");
   const [siteWide, setSiteWide] = useState(false);
 
-  const [userTier, setUserTier] = useState<string>("free");
-  const [userId, setUserId] = useState<string | null>(null);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [upgradeReason, setUpgradeReason] = useState("");
-
-  const limits = getTierLimits(userTier);
-
-  // Fetch user profile tier
-  useEffect(() => {
-    (async () => {
-      if (isSupabaseConfigured) {
-        try {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            setUserId(user.id);
-            const { data } = await supabase
-              .from("user_profiles")
-              .select("subscription_tier")
-              .eq("user_id", user.id)
-              .maybeSingle();
-
-            if (data?.subscription_tier) {
-              setUserTier(data.subscription_tier);
-            }
-          }
-        } catch (err) {
-          console.error("Failed to load user tier:", err);
-        }
-      }
-    })();
-  }, []);
+  // Payments/subscriptions currently disabled — uncomment for future use:
+  // const [userTier, setUserTier] = useState<string>("free");
+  // const [userId, setUserId] = useState<string | null>(null);
+  // const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  // const [upgradeReason, setUpgradeReason] = useState("");
+  // const limits = getTierLimits(userTier);
+  //
+  // useEffect(() => {
+  //   (async () => {
+  //     if (isSupabaseConfigured) {
+  //       try {
+  //         const { data: { user } } = await supabase.auth.getUser();
+  //         if (user) {
+  //           setUserId(user.id);
+  //           const { data } = await supabase
+  //             .from("user_profiles")
+  //             .select("subscription_tier")
+  //             .eq("user_id", user.id)
+  //             .maybeSingle();
+  //           if (data?.subscription_tier) {
+  //             setUserTier(data.subscription_tier);
+  //           }
+  //         }
+  //       } catch (err) {
+  //         console.error("Failed to load user tier:", err);
+  //       }
+  //     }
+  //   })();
+  // }, []);
 
   useEffect(() => {
     if (selectedProjectId) {
@@ -72,11 +71,11 @@ export function ProjectDetailsView({
   }, [selectedProjectId]);
 
   const handleScheduleChange = (val: "manual" | "daily" | "weekly" | "monthly") => {
-    if (val !== "manual" && userTier === "free") {
-      setUpgradeReason("Automated recurring monitoring schedules require a Pro or Agency subscription.");
-      setShowUpgradeModal(true);
-      return;
-    }
+    // if (val !== "manual" && userTier === "free") {
+    //   setUpgradeReason("Automated recurring monitoring schedules require a Pro or Agency subscription.");
+    //   setShowUpgradeModal(true);
+    //   return;
+    // }
     setMonitorInterval(val);
     if (selectedProjectId) {
       localStorage.setItem(`monitor_interval_${selectedProjectId}`, val);
@@ -164,11 +163,11 @@ export function ProjectDetailsView({
   }, [selectedProjectId]);
 
   const handleOpenAddModal = () => {
-    if (projects.length >= limits.maxProjects) {
-      setUpgradeReason(`Your ${userTier.toUpperCase()} tier allows up to ${limits.maxProjects} project${limits.maxProjects > 1 ? "s" : ""}. Upgrade for more capacity.`);
-      setShowUpgradeModal(true);
-      return;
-    }
+    // if (projects.length >= limits.maxProjects) {
+    //   setUpgradeReason(`Your ${userTier.toUpperCase()} tier allows up to ${limits.maxProjects} project${limits.maxProjects > 1 ? "s" : ""}. Upgrade for more capacity.`);
+    //   setShowUpgradeModal(true);
+    //   return;
+    // }
     setShowAddModal(true);
   };
 
@@ -223,11 +222,11 @@ export function ProjectDetailsView({
   };
 
   const handleToggleSiteWide = (checked: boolean) => {
-    if (checked && !limits.canRunSiteWideCrawl) {
-      setUpgradeReason("Site-wide multi-page crawling requires a Pro or Agency subscription.");
-      setShowUpgradeModal(true);
-      return;
-    }
+    // if (checked && !limits.canRunSiteWideCrawl) {
+    //   setUpgradeReason("Site-wide multi-page crawling requires a Pro or Agency subscription.");
+    //   setShowUpgradeModal(true);
+    //   return;
+    // }
     setSiteWide(checked);
   };
 
@@ -322,7 +321,7 @@ export function ProjectDetailsView({
                     />
                     <span className="flex items-center gap-1">
                       Complete Site Crawl
-                      {!limits.canRunSiteWideCrawl && <Lock className="w-3 h-3 text-cyan-400" />}
+                      {/* {!limits.canRunSiteWideCrawl && <Lock className="w-3 h-3 text-cyan-400" />} */}
                     </span>
                   </label>
 
@@ -520,12 +519,14 @@ export function ProjectDetailsView({
         )}
       </div>
 
+      {/* Payments/subscriptions currently disabled — uncomment for future use:
       <UpgradeModal
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
         userId={userId}
         reason={upgradeReason}
       />
+      */}
     </>
   );
 }

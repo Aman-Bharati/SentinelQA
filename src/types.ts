@@ -322,6 +322,7 @@ export interface WebsiteAudit {
     weaknesses: InsightItem[];
     recommendations: InsightItem[];
   };
+  is_public?: boolean;
   created_at: string;
 }
 

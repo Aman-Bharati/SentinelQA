@@ -59,7 +59,7 @@ export function generateVerificationChecks(parsed: ParsedPage, readabilityScore:
     actual: `${h1Count} H1 tag${h1Count !== 1 ? "s" : ""} found`,
     passed: h1Count === 1,
     weight: 8,
-    notes: h1Count === 0 ? "Missing H1 — add one with primary keyword" : h1Count > 1 ? "Multiple H1s confuse search engines" : "Perfect",
+    notes: h1Count === 0 ? "Missing H1- add one with primary keyword" : h1Count > 1 ? "Multiple H1s confuse search engines" : "Perfect",
   });
 
   // H2 check
@@ -171,7 +171,7 @@ export function generateVerificationChecks(parsed: ParsedPage, readabilityScore:
     actual: `${readabilityScore}`,
     passed: readabilityScore >= 50,
     weight: 5,
-    notes: readabilityScore < 50 ? "Hard to read — simplify" : readabilityScore < 70 ? "Standard" : "Easy to read",
+    notes: readabilityScore < 50 ? "Hard to read- simplify" : readabilityScore < 70 ? "Standard" : "Easy to read",
   });
 
   return checks;
@@ -190,7 +190,7 @@ export function calculateConfidence(parsed: ParsedPage, verificationChecks: Veri
   if (statusCodeNum >= 200 && statusCodeNum < 300) {
     factors.push({ label: "Page fetched successfully", status: "good", detail: `HTTP ${statusCodeNum}` });
   } else if (statusCodeNum >= 300 && statusCodeNum < 400) {
-    factors.push({ label: "Page redirected", status: "warning", detail: `HTTP ${statusCodeNum} — followed redirect` });
+    factors.push({ label: "Page redirected", status: "warning", detail: `HTTP ${statusCodeNum}- followed redirect` });
     score -= 5;
   } else {
     factors.push({ label: "Non-OK HTTP status", status: "bad", detail: statusCodeNum ? `HTTP ${statusCodeNum}` : "N/A" });
@@ -209,16 +209,16 @@ export function calculateConfidence(parsed: ParsedPage, verificationChecks: Veri
   if (wordCountNum >= 100) {
     factors.push({ label: "Sufficient content extracted", status: "good", detail: `${wordCountNum} words found` });
   } else if (wordCountNum >= 30) {
-    factors.push({ label: "Limited content extracted", status: "warning", detail: `Only ${wordCountNum} words — results may be incomplete` });
+    factors.push({ label: "Limited content extracted", status: "warning", detail: `Only ${wordCountNum} words- results may be incomplete` });
     score -= 15;
   } else {
-    factors.push({ label: "Very little content extracted", status: "bad", detail: `Only ${wordCountNum} words — analysis unreliable` });
+    factors.push({ label: "Very little content extracted", status: "bad", detail: `Only ${wordCountNum} words- analysis unreliable` });
     score -= 35;
   }
 
   // Factor 4: SPA rendering
   if (parsed.isClientRendered) {
-    factors.push({ label: "Client-side rendered SPA", status: "bad", detail: "Server returned minimal HTML — body content not fully analyzed" });
+    factors.push({ label: "Client-side rendered SPA", status: "bad", detail: "Server returned minimal HTML- body content not fully analyzed" });
     score -= 30;
   } else {
     factors.push({ label: "Server-rendered HTML", status: "good", detail: "Full content available for analysis" });

@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "supabase:start": "npx supabase start",
+    "supabase:functions": "npx supabase functions serve"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

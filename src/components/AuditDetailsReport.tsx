@@ -304,8 +304,8 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
           <button
             onClick={() => setActiveTab("overview")}
             className={`p-4 rounded-xl border text-center transition-all ${activeTab === "overview"
-                ? "bg-ink-850/80 border-cyan-500/40 text-slate-100 shadow-md"
-                : "bg-ink-950/40 border-ink-800/40 text-slate-400 hover:text-slate-200"
+              ? "bg-ink-850/80 border-cyan-500/40 text-slate-100 shadow-md"
+              : "bg-ink-950/40 border-ink-800/40 text-slate-400 hover:text-slate-200"
               }`}
           >
             <p className="text-sm font-semibold">Workspace Overview</p>
@@ -316,8 +316,8 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
               key={sub.id}
               onClick={() => setActiveTab(sub.id as any)}
               className={`p-4 rounded-xl border text-center transition-all ${activeTab === sub.id
-                  ? "bg-ink-850/80 border-cyan-500/40 text-slate-100 shadow-md"
-                  : "bg-ink-950/40 border-ink-800/40 text-slate-400 hover:text-slate-200"
+                ? "bg-ink-850/80 border-cyan-500/40 text-slate-100 shadow-md"
+                : "bg-ink-950/40 border-ink-800/40 text-slate-400 hover:text-slate-200"
                 }`}
             >
               <p className="text-sm font-semibold">{sub.label}</p>
@@ -541,9 +541,9 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                         </span>
                       </div>
                       <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold text-center border ${parsed.performanceDetails.lcp === null ? "bg-slate-500/10 text-slate-400 border-slate-500/20" :
-                          parsed.performanceDetails.lcp < 2500 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
-                            parsed.performanceDetails.lcp < 4000 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
-                              "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                        parsed.performanceDetails.lcp < 2500 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
+                          parsed.performanceDetails.lcp < 4000 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
+                            "bg-rose-500/10 text-rose-400 border-rose-500/20"
                         }`}>
                         {parsed.performanceDetails.lcp === null ? "Unknown" :
                           parsed.performanceDetails.lcp < 2500 ? "Good" :
@@ -560,9 +560,9 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                         </span>
                       </div>
                       <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold text-center border ${parsed.performanceDetails.cls === null ? "bg-slate-500/10 text-slate-400 border-slate-500/20" :
-                          parsed.performanceDetails.cls < 0.1 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
-                            parsed.performanceDetails.cls < 0.25 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
-                              "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                        parsed.performanceDetails.cls < 0.1 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
+                          parsed.performanceDetails.cls < 0.25 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
+                            "bg-rose-500/10 text-rose-400 border-rose-500/20"
                         }`}>
                         {parsed.performanceDetails.cls === null ? "Unknown" :
                           parsed.performanceDetails.cls < 0.1 ? "Good" :
@@ -579,9 +579,9 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                         </span>
                       </div>
                       <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold text-center border ${parsed.performanceDetails.fcp === null ? "bg-slate-500/10 text-slate-400 border-slate-500/20" :
-                          parsed.performanceDetails.fcp < 1800 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
-                            parsed.performanceDetails.fcp < 3000 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
-                              "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                        parsed.performanceDetails.fcp < 1800 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
+                          parsed.performanceDetails.fcp < 3000 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
+                            "bg-rose-500/10 text-rose-400 border-rose-500/20"
                         }`}>
                         {parsed.performanceDetails.fcp === null ? "Unknown" :
                           parsed.performanceDetails.fcp < 1800 ? "Good" :
@@ -598,9 +598,9 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                         </span>
                       </div>
                       <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold text-center border ${parsed.performanceDetails.tbt === null ? "bg-slate-500/10 text-slate-400 border-slate-500/20" :
-                          parsed.performanceDetails.tbt < 200 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
-                            parsed.performanceDetails.tbt < 600 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
-                              "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                        parsed.performanceDetails.tbt < 200 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
+                          parsed.performanceDetails.tbt < 600 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
+                            "bg-rose-500/10 text-rose-400 border-rose-500/20"
                         }`}>
                         {parsed.performanceDetails.tbt === null ? "Unknown" :
                           parsed.performanceDetails.tbt < 200 ? "Good" :
@@ -617,9 +617,9 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                         </span>
                       </div>
                       <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold text-center border ${parsed.performanceDetails.speedIndex === null ? "bg-slate-500/10 text-slate-400 border-slate-500/20" :
-                          parsed.performanceDetails.speedIndex < 3400 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
-                            parsed.performanceDetails.speedIndex < 5800 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
-                              "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                        parsed.performanceDetails.speedIndex < 3400 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
+                          parsed.performanceDetails.speedIndex < 5800 ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
+                            "bg-rose-500/10 text-rose-400 border-rose-500/20"
                         }`}>
                         {parsed.performanceDetails.speedIndex === null ? "Unknown" :
                           parsed.performanceDetails.speedIndex < 3400 ? "Good" :
@@ -646,9 +646,9 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                   <div className="mt-4 pt-3 border-t border-ink-800/60 flex items-center justify-between">
                     <span className="text-[10px] text-slate-500 font-medium">Server Latency</span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold font-mono ${!parsed.responseTimeMs ? "bg-slate-500/10 text-slate-400 border border-slate-500/20" :
-                        parsed.responseTimeMs < 250 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
-                          parsed.responseTimeMs < 500 ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
-                            "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                      parsed.responseTimeMs < 250 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
+                        parsed.responseTimeMs < 500 ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
+                          "bg-rose-500/10 text-rose-400 border border-rose-500/20"
                       }`}>
                       {!parsed.responseTimeMs ? "Unknown" :
                         parsed.responseTimeMs < 250 ? "Fast (<250ms)" :
@@ -667,9 +667,9 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                   <div className="mt-4 pt-3 border-t border-ink-800/60 flex items-center justify-between">
                     <span className="text-[10px] text-slate-500 font-medium">HTML Fetch Speed</span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold font-mono ${!parsed.loadTimeMs ? "bg-slate-500/10 text-slate-400 border border-slate-500/20" :
-                        parsed.loadTimeMs < 800 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
-                          parsed.loadTimeMs < 1500 ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
-                            "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                      parsed.loadTimeMs < 800 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
+                        parsed.loadTimeMs < 1500 ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
+                          "bg-rose-500/10 text-rose-400 border border-rose-500/20"
                       }`}>
                       {!parsed.loadTimeMs ? "Unknown" :
                         parsed.loadTimeMs < 800 ? "Fast (<0.8s)" :
@@ -688,8 +688,8 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                   <div className="mt-4 pt-3 border-t border-ink-800/60 flex items-center justify-between">
                     <span className="text-[10px] text-slate-500 font-medium">HTML File Size</span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold font-mono ${parsed.rawHtmlLength < 100000 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
-                        parsed.rawHtmlLength < 250000 ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
-                          "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                      parsed.rawHtmlLength < 250000 ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
+                        "bg-rose-500/10 text-rose-400 border border-rose-500/20"
                       }`}>
                       {parsed.rawHtmlLength < 100000 ? "Optimal" :
                         parsed.rawHtmlLength < 250000 ? "Heavy" : "Overweight"}
@@ -742,7 +742,7 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
         <div className="border-b-2 border-slate-300 pb-4 mb-6 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">
-              {localStorage.getItem("white_label_agency_name") || "SEO Lens — Web Quality & Audit Report"}
+              {localStorage.getItem("white_label_agency_name") || "SentinelQA- Web Quality & Audit Report"}
             </h1>
             <p className="text-xs text-slate-600 mt-1">Audit Report Prepared For: <span className="font-mono font-semibold text-slate-900">{url}</span></p>
             <p className="text-[11px] text-slate-500 mt-0.5">Audited on {new Date(created_at).toLocaleString()}</p>

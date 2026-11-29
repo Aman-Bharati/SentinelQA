@@ -18,9 +18,9 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 15,
     description: "Title tag presence and optimal length",
     checks: [
-      "8 pts — Title tag exists",
-      "7 pts — Length between 30-60 characters",
-      "3 pts — Title exists but outside ideal length",
+      "8 pts - Title tag exists",
+      "7 pts - Length between 30-60 characters",
+      "3 pts - Title exists but outside ideal length",
     ],
   },
   {
@@ -28,9 +28,9 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 15,
     description: "Meta description presence and length",
     checks: [
-      "8 pts — Meta description exists",
-      "7 pts — Length between 70-160 characters",
-      "3 pts — Description exists but outside ideal length",
+      "8 pts - Meta description exists",
+      "7 pts - Length between 70-160 characters",
+      "3 pts - Description exists but outside ideal length",
     ],
   },
   {
@@ -38,10 +38,10 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 15,
     description: "H1 and H2 tag hierarchy",
     checks: [
-      "8 pts — Exactly one H1 tag",
-      "2 pts — Multiple H1 tags (deducted)",
-      "7 pts — Two or more H2 tags",
-      "3 pts — At least one H2 tag",
+      "8 pts- Exactly one H1 tag",
+      "2 pts- Multiple H1 tags (deducted)",
+      "7 pts- Two or more H2 tags",
+      "3 pts- At least one H2 tag",
     ],
   },
   {
@@ -49,9 +49,9 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 15,
     description: "Word count thresholds",
     checks: [
-      "5 pts — 300+ words",
-      "5 pts — 600+ words",
-      "5 pts — 1200+ words",
+      "5 pts- 300+ words",
+      "5 pts- 600+ words",
+      "5 pts- 1200+ words",
     ],
   },
   {
@@ -59,8 +59,8 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 10,
     description: "Accessibility and image SEO",
     checks: [
-      "10 pts — Proportional to alt text coverage ratio",
-      "5 pts — No images on page (neutral)",
+      "10 pts- Proportional to alt text coverage ratio",
+      "5 pts- No images on page (neutral)",
     ],
   },
   {
@@ -68,9 +68,9 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 10,
     description: "Internal and external links",
     checks: [
-      "5 pts — 3+ total links",
-      "3 pts — 2+ internal links",
-      "2 pts — 1+ external link",
+      "5 pts- 3+ total links",
+      "3 pts- 2+ internal links",
+      "2 pts- 1+ external link",
     ],
   },
   {
@@ -78,10 +78,10 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 10,
     description: "Open Graph and Twitter Card tags",
     checks: [
-      "3 pts — og:title present",
-      "2 pts — og:description present",
-      "3 pts — og:image present",
-      "2 pts — twitter:card present",
+      "3 pts- og:title present",
+      "2 pts- og:description present",
+      "3 pts- og:image present",
+      "2 pts- twitter:card present",
     ],
   },
   {
@@ -89,10 +89,10 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 10,
     description: "Canonical, language, viewport, HTTP status",
     checks: [
-      "3 pts — Canonical URL set",
-      "2 pts — Language attribute set",
-      "3 pts — Viewport meta tag",
-      "2 pts — HTTP 2xx status",
+      "3 pts- Canonical URL set",
+      "2 pts- Language attribute set",
+      "3 pts- Viewport meta tag",
+      "2 pts- HTTP 2xx status",
     ],
   },
   {
@@ -100,7 +100,7 @@ const SCORE_BREAKDOWN: ScoreBreakdown[] = [
     maxPoints: 0,
     description: "Score deductions for SEO issues",
     checks: [
-      "-1 to -5 pts — Keyword stuffing (density > 5%)",
+      "-1 to -5 pts- Keyword stuffing (density > 5%)",
       "-3 pts per high-severity weakness",
     ],
   },

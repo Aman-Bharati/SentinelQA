@@ -19,7 +19,7 @@ export function SpaWarning({ note }: SpaWarningProps) {
           <div className="mt-3 flex items-start gap-2 text-xs text-slate-500">
             <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-cyan-400" />
             <p className="leading-relaxed">
-              The metadata in <code className="font-mono text-cyan-400">&lt;head&gt;</code> (title, OG tags, Twitter cards) was still captured and analyzed below. This is also what search engine crawlers see if the site isn't pre-rendered — which is itself an SEO concern.
+              The metadata in <code className="font-mono text-cyan-400">&lt;head&gt;</code> (title, OG tags, Twitter cards) was still captured and analyzed below. This is also what search engine crawlers see if the site isn't pre-rendered- which is itself an SEO concern.
             </p>
           </div>
         </div>

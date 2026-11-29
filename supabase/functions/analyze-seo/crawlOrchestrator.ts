@@ -6,7 +6,7 @@ import { PerformanceManager } from "./performanceManager.ts";
 import { QueueScheduler } from "./queueScheduler.ts";
 import { validateUrlSafe, getRandomUserAgent } from "./securityGateway.ts";
 import { CrawlDecisionEngine } from "./crawlDecision.ts";
-import { computeQualityScores } from "../../../src/lib/normalization.ts";
+import { computeQualityScores } from "./scoreCalculator.ts";
 
 export class CrawlOrchestrator {
   private supabase;
@@ -56,10 +56,47 @@ export class CrawlOrchestrator {
       robotsTxtContent: context.robotsTxtContent,
       sitemapExists: context.sitemapExists,
       sitemapUrl: context.sitemapUrl,
+      hasJsonLd: features.schema?.hasJsonLd ?? false,
+      hasMicrodata: features.schema?.hasMicrodata ?? false,
+      hreflangTags: features.metadata.hreflangTags ?? [],
       redirectChain: context.redirectChain,
-      securityHeaders: features.security,
-      performance: features.performance,
-      schemaMarkup: features.schemaMarkup,
+      securityHeaders: {
+        hasCsp: features.security?.hasCsp ?? false,
+        hasHsts: features.security?.hasHsts ?? false,
+        hasXFrame: features.security?.hasXFrame ?? false,
+        hasXContentType: features.security?.hasXContentType ?? false,
+        cspHeader: features.security?.cspHeader ?? null,
+        hstsHeader: features.security?.hstsHeader ?? null,
+        xFrameHeader: features.security?.xFrameHeader ?? null,
+        xContentTypeHeader: features.security?.xContentTypeHeader ?? null,
+      },
+      accessibilityFlags: {
+        hasLang: features.metadata?.lang !== null && (features.metadata?.lang?.trim()?.length ?? 0) > 0,
+        langValue: features.metadata?.lang ?? null,
+        hasHeadingSequenceViolation: features.headings?.hasHeadingSequenceViolation ?? false,
+        imagesMissingAltCount: features.images?.imagesMissingAltCount ?? 0,
+        totalImagesCount: features.images?.totalImagesCount ?? 0,
+        missingFormLabelsCount: features.accessibility?.missingFormLabelsCount ?? 0,
+        emptyButtonsCount: features.accessibility?.emptyButtonsCount ?? 0,
+        emptyLinksCount: features.accessibility?.emptyLinksCount ?? 0,
+        zoomDisabled: features.accessibility?.zoomDisabled ?? false,
+        iframeMissingTitle: features.accessibility?.iframeMissingTitle ?? false,
+        nonSemanticLandmarks: features.navigation?.nonSemanticLandmarks ?? false,
+      },
+      securityDetails: {
+        referrerPolicy: features.security?.referrerPolicy ?? null,
+        permissionsPolicy: features.security?.permissionsPolicy ?? null,
+        hasSecurityTxt: features.security?.hasSecurityTxt ?? false,
+        hasMixedContent: features.security?.hasMixedContent ?? false,
+        mixedContentUrls: features.security?.mixedContentUrls ?? [],
+        hasDirectoryListing: features.security?.hasDirectoryListing ?? false,
+        sriScore: features.security?.sriScore ?? 0,
+        sriMissingUrls: features.security?.sriMissingUrls ?? [],
+        certificateValid: context.certificateValid ?? true,
+        certificateError: context.certificateError ?? null,
+        cookies: features.security?.cookies ?? [],
+      },
+      performanceDetails: features.performance,
     };
   }
 
@@ -362,7 +399,7 @@ export class CrawlOrchestrator {
                 pathname = pathname.slice(0, -1);
               }
 
-              const cleanedUrl = `${parsedStart.origin}${pathname}${search}`;
+              const cleanedUrl = `${resolved.origin}${pathname}${search}`;
               if (!ignoredExtensions.test(pathname)) {
                 newUrls.push(cleanedUrl);
               }
@@ -430,7 +467,7 @@ export class CrawlOrchestrator {
         // @ts-ignore
         const supabaseUrl = Deno.env.get("SUPABASE_URL");
         // @ts-ignore
-        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
         if (supabaseUrl && serviceKey) {
           const edgeFunctionUrl = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/analyze-seo`;
           const contPromise = fetch(edgeFunctionUrl, {
@@ -438,6 +475,7 @@ export class CrawlOrchestrator {
             headers: {
               "Content-Type": "application/json",
               "Authorization": `Bearer ${serviceKey}`,
+              "apikey": serviceKey,
             },
             body: JSON.stringify({ url: startUrl, siteWide: true, jobId }),
           }).catch(err => console.warn(`[CrawlOrchestrator] Continuation trigger error:`, err));

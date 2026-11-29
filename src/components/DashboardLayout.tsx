@@ -75,7 +75,7 @@ export function DashboardLayout({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-slate-200 truncate">{user?.email}</p>
-              <p className="text-[10px] text-slate-500">Developer Plan</p>
+              <p className="text-[10px] text-slate-500">Developer Account</p>
             </div>
           </div>
           <button

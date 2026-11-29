@@ -173,15 +173,15 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
         </div>
         <div class="grade-grid">
           ${result.gradeCard.entries.map(e => {
-            const pct = Math.round((e.score / e.maxScore) * 100);
-            const color = pct >= 75 ? "#10b981" : pct >= 50 ? "#f59e0b" : "#f43f5e";
-            return `<div class="grade-item">
+      const pct = Math.round((e.score / e.maxScore) * 100);
+      const color = pct >= 75 ? "#10b981" : pct >= 50 ? "#f59e0b" : "#f43f5e";
+      return `<div class="grade-item">
               <div class="g" style="color:${color}">${e.grade}</div>
               <div class="cat">${escapeHtml(e.category)}</div>
               <div class="bar"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div>
               <div style="font-size:10px;color:#94a3b8;margin-top:4px;">${e.score}/${e.maxScore}</div>
             </div>`;
-          }).join("")}
+    }).join("")}
         </div>
       </div>
 
@@ -191,7 +191,7 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
         <div class="serp-box">
           <div class="serp-url">${escapeHtml(domain)}</div>
           <div class="serp-title">${escapeHtml(result.parsed.title || result.metaSuggestions.suggestedTitle)}</div>
-          <div class="serp-desc">${escapeHtml(result.parsed.metaDescription || result.metaSuggestions.suggestedDescription || "No meta description — Google will auto-generate one.")}</div>
+          <div class="serp-desc">${escapeHtml(result.parsed.metaDescription || result.metaSuggestions.suggestedDescription || "No meta description- Google will auto-generate one.")}</div>
         </div>
         <p style="color:#64748b;font-size:12px;margin-top:8px;">Title: ${result.parsed.title?.length || 0} chars | Description: ${result.parsed.metaDescription?.length || 0} chars</p>
       </div>
@@ -259,11 +259,11 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
         <div class="phrase-list">
           <div>
             <h3 style="margin-bottom:12px;font-size:15px;color:#475569;">Bigrams</h3>
-            ${result.bigrams.length > 0 ? result.bigrams.slice(0,15).map(b => `<div class="phrase-item"><span class="mono">${escapeHtml(b.phrase)}</span><span class="c">${b.count}&times;</span></div>`).join("") : '<p class="empty">No recurring bigrams found</p>'}
+            ${result.bigrams.length > 0 ? result.bigrams.slice(0, 15).map(b => `<div class="phrase-item"><span class="mono">${escapeHtml(b.phrase)}</span><span class="c">${b.count}&times;</span></div>`).join("") : '<p class="empty">No recurring bigrams found</p>'}
           </div>
           <div>
             <h3 style="margin-bottom:12px;font-size:15px;color:#475569;">Trigrams</h3>
-            ${result.trigrams.length > 0 ? result.trigrams.slice(0,15).map(t => `<div class="phrase-item"><span class="mono">${escapeHtml(t.phrase)}</span><span class="c">${t.count}&times;</span></div>`).join("") : '<p class="empty">No recurring trigrams found</p>'}
+            ${result.trigrams.length > 0 ? result.trigrams.slice(0, 15).map(t => `<div class="phrase-item"><span class="mono">${escapeHtml(t.phrase)}</span><span class="c">${t.count}&times;</span></div>`).join("") : '<p class="empty">No recurring trigrams found</p>'}
           </div>
         </div>
       </div>
@@ -360,14 +360,14 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
         </div>
         <div class="grade-grid">
           ${result.gradeCard.entries.map(e => {
-            const pct = Math.round((e.score / e.maxScore) * 100);
-            const color = pct >= 75 ? "#10b981" : pct >= 50 ? "#f59e0b" : "#f43f5e";
-            return `<div class="grade-item">
+      const pct = Math.round((e.score / e.maxScore) * 100);
+      const color = pct >= 75 ? "#10b981" : pct >= 50 ? "#f59e0b" : "#f43f5e";
+      return `<div class="grade-item">
               <div class="g" style="color:${color}">${e.grade}</div>
               <div class="cat">${escapeHtml(e.category)}</div>
               <div style="font-size:10px;color:#94a3b8;margin-top:4px;">${e.score}/${e.maxScore}</div>
             </div>`;
-          }).join("")}
+    }).join("")}
         </div>
       </div>
 
@@ -449,7 +449,7 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHtml(headerLayoutBadge)} — ${escapeHtml(domain)} — ${formatDate()}</title>
+<title>${escapeHtml(headerLayoutBadge)}- ${escapeHtml(domain)}- ${formatDate()}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {

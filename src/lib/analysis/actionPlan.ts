@@ -34,7 +34,7 @@ export function generateActionPlan(
     const kw = topKeywords[0]?.word || "your target keyword";
     add(
       "Optimize your title tag",
-      `Write a 50-60 character title that starts with "${kw}". Include your brand name at the end. Example: "${kw.charAt(0).toUpperCase() + kw.slice(1)} — Complete Guide | Your Brand"`,
+      `Write a 50-60 character title that starts with "${kw}". Include your brand name at the end. Example: "${kw.charAt(0).toUpperCase() + kw.slice(1)}- Complete Guide | Your Brand"`,
       7,
       "low",
       "Title Tag",
@@ -262,7 +262,7 @@ export function calculateGradeCard(
   const tcg = gradeFor(techScore, 10);
   entries.push({ category: "Technical", grade: tcg.grade, score: techScore, maxScore: 10, status: tcg.status });
 
-  // Overall — apply same penalties as SEO score
+  // Overall- apply same penalties as SEO score
   let totalScore = entries.reduce((sum, e) => sum + e.score, 0);
   const topDensity = topKeywords[0]?.density ?? 0;
   if (topDensity > 5) totalScore -= Math.min(5, Math.round(topDensity - 5));

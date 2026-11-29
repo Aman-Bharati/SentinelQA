@@ -4,23 +4,23 @@
 1. New Tables
 - `seo_reports`
   - `id` (uuid, primary key)
-  - `url` (text, not null) — the analyzed URL
-  - `domain` (text, not null) — normalized domain for grouping
-  - `title` (text) — page <title> tag content
-  - `meta_description` (text) — page meta description
-  - `word_count` (integer) — total visible word count
-  - `unique_words` (integer) — count of unique words
-  - `readability_score` (double precision) — Flesch reading ease score 0-100
-  - `seo_score` (integer) — composite SEO score 0-100
-  - `top_keywords` (jsonb) — array of {word, count, density} sorted by count
-  - `bigrams` (jsonb) — top two-word phrases with counts
-  - `trigrams` (jsonb) — top three-word phrases with counts
-  - `headings` (jsonb) — {h1: [], h2: [], h3: [], h4: [], h5: [], h6: []}
-  - `meta_tags` (jsonb) — extracted meta tag info (og, twitter, etc.)
-  - `images` (jsonb) — array of {src, alt, hasAlt}
-  - `links` (jsonb) — counts: {internal, external, total}
-  - `insights` (jsonb) — full computed analysis: strengths, weaknesses, recommendations
-  - `raw_frequency` (jsonb) — complete word frequency map
+  - `url` (text, not null)- the analyzed URL
+  - `domain` (text, not null)- normalized domain for grouping
+  - `title` (text)- page <title> tag content
+  - `meta_description` (text)- page meta description
+  - `word_count` (integer)- total visible word count
+  - `unique_words` (integer)- count of unique words
+  - `readability_score` (double precision)- Flesch reading ease score 0-100
+  - `seo_score` (integer)- composite SEO score 0-100
+  - `top_keywords` (jsonb)- array of {word, count, density} sorted by count
+  - `bigrams` (jsonb)- top two-word phrases with counts
+  - `trigrams` (jsonb)- top three-word phrases with counts
+  - `headings` (jsonb)- {h1: [], h2: [], h3: [], h4: [], h5: [], h6: []}
+  - `meta_tags` (jsonb)- extracted meta tag info (og, twitter, etc.)
+  - `images` (jsonb)- array of {src, alt, hasAlt}
+  - `links` (jsonb)- counts: {internal, external, total}
+  - `insights` (jsonb)- full computed analysis: strengths, weaknesses, recommendations
+  - `raw_frequency` (jsonb)- complete word frequency map
   - `created_at` (timestamptz, default now())
 
 2. Indexes

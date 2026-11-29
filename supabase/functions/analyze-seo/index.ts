@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { isRateLimited, normalizeUrl, validateUrlSafe } from "./securityGateway.ts";
 import { CrawlDecisionEngine } from "./crawlDecision.ts";
 import { RenderingManager } from "./renderingManager.ts";
@@ -14,6 +15,33 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
+
+async function authorizeJobRequest(
+  req: Request,
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  allowServiceRole: boolean,
+): Promise<{ ok: true; userId: string | null; isServiceRole: boolean } | { ok: false; status: number; error: string }> {
+  const authHeader = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match ? match[1].trim() : "";
+
+  if (!token) {
+    return { ok: false, status: 401, error: "Authentication required." };
+  }
+
+  if (allowServiceRole && token === serviceRoleKey) {
+    return { ok: true, userId: null, isServiceRole: true };
+  }
+
+  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !data?.user) {
+    return { ok: false, status: 401, error: "Invalid or expired authentication token." };
+  }
+
+  return { ok: true, userId: data.user.id, isServiceRole: false };
+}
 
 const renderer = new RenderingManager();
 const featureExtractor = new FeatureExtractionEngine();
@@ -127,6 +155,18 @@ Deno.serve(async (req: Request) => {
   const urlObj = new URL(req.url);
   if (urlObj.pathname.endsWith("/analyze-keyword")) {
     try {
+      // @ts-ignore
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      // @ts-ignore
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const auth = await authorizeJobRequest(req, supabaseUrl, serviceRoleKey, false);
+      if (!auth.ok) {
+        return new Response(
+          JSON.stringify({ error: auth.error }),
+          { status: auth.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
       const body = await req.json();
       const { jobId } = body;
 
@@ -137,8 +177,29 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      // @ts-ignore
-      const analyzer = new KeywordAnalyzer(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+      const { data: jobRow, error: jobLookupErr } = await supabaseAdmin
+        .from("keyword_analysis_jobs")
+        .select("id, keyword_targets!inner(user_id)")
+        .eq("id", jobId)
+        .maybeSingle();
+
+      if (jobLookupErr || !jobRow) {
+        return new Response(
+          JSON.stringify({ error: "Keyword analysis job not found." }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const ownerId = (jobRow as { keyword_targets?: { user_id?: string } }).keyword_targets?.user_id;
+      if (ownerId !== auth.userId) {
+        return new Response(
+          JSON.stringify({ error: "Forbidden: you do not own this keyword job." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const analyzer = new KeywordAnalyzer(supabaseUrl, serviceRoleKey);
 
       // @ts-ignore
       EdgeRuntime.waitUntil(analyzer.runAnalysis(jobId));
@@ -190,9 +251,43 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      // Instantiate orchestrator and queue background loop
       // @ts-ignore
-      const orchestrator = new CrawlOrchestrator(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      // @ts-ignore
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const auth = await authorizeJobRequest(req, supabaseUrl, serviceRoleKey, true);
+      if (!auth.ok) {
+        return new Response(
+          JSON.stringify({ error: auth.error }),
+          { status: auth.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      if (!auth.isServiceRole) {
+        const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+        const { data: crawlJob, error: crawlJobErr } = await supabaseAdmin
+          .from("crawl_jobs")
+          .select("user_id")
+          .eq("id", jobId)
+          .maybeSingle();
+
+        if (crawlJobErr || !crawlJob) {
+          return new Response(
+            JSON.stringify({ error: "Crawl job not found." }),
+            { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+
+        if (crawlJob.user_id !== auth.userId) {
+          return new Response(
+            JSON.stringify({ error: "Forbidden: you do not own this crawl job." }),
+            { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+
+      // Instantiate orchestrator and queue background loop
+      const orchestrator = new CrawlOrchestrator(supabaseUrl, serviceRoleKey);
       // @ts-ignore
       EdgeRuntime.waitUntil(orchestrator.runSiteWideCrawl(jobId, url));
 

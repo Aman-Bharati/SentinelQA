@@ -68,7 +68,7 @@ export function SerpPreview({ result }: SerpPreviewProps) {
           {title || "Untitled Page"}
         </h4>
         <p className="text-sm mt-1 leading-relaxed" style={{ color: description.length > 160 ? "#dc2626" : "#545454", fontFamily: "arial, sans-serif" }}>
-          {description || "No meta description — Google will auto-generate one from page content."}
+          {description || "No meta description- Google will auto-generate one from page content."}
         </p>
       </div>
 

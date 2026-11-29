@@ -160,7 +160,7 @@ export function generateMetaSuggestions(
     if (!parsed.title) {
       titleReason = "No title tag found. This generated title includes your top content keywords and brand name for maximum SERP visibility.";
     } else if (parsed.title.length > 60) {
-      titleReason = `Current title is ${parsed.title.length} chars — Google truncates at ~60. This version condenses it while keeping your primary keywords.`;
+      titleReason = `Current title is ${parsed.title.length} chars- Google truncates at ~60. This version condenses it while keeping your primary keywords.`;
     } else {
       titleReason = `Current title is only ${parsed.title.length} chars. This version adds your top keywords for better search visibility.`;
     }
@@ -197,7 +197,7 @@ export function generateMetaSuggestions(
     if (!parsed.metaDescription) {
       descriptionReason = "No meta description found. This generated description includes your primary keywords and a call-to-action to improve click-through rate.";
     } else if (parsed.metaDescription.length > 160) {
-      descriptionReason = `Current description is ${parsed.metaDescription.length} chars — truncated in SERPs. This version fits within 160 chars while keeping keywords.`;
+      descriptionReason = `Current description is ${parsed.metaDescription.length} chars- truncated in SERPs. This version fits within 160 chars while keeping keywords.`;
     } else {
       descriptionReason = `Current description is only ${parsed.metaDescription.length} chars. This expanded version includes keywords and a CTA for better CTR.`;
     }

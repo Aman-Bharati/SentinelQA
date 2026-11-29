@@ -212,7 +212,10 @@ function App() {
 
     try {
       let jobId = null;
-      if (siteWide && user && isSupabaseConfigured) {
+      if (siteWide) {
+        if (!user || !isSupabaseConfigured) {
+          throw new Error("You must be logged in to run site-wide website audits.");
+        }
         const { data, error: jobErr } = await supabase
           .from("crawl_jobs")
           .insert({
@@ -232,11 +235,16 @@ function App() {
         });
       }
 
+      const sessionRes = user && isSupabaseConfigured ? await supabase.auth.getSession() : null;
+      const accessToken = sessionRes?.data.session?.access_token;
+      const authHeader = `Bearer ${accessToken || import.meta.env.VITE_SUPABASE_ANON_KEY}`;
+
       const response = await fetch(EDGE_FUNCTION_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+          Authorization: authHeader,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
         },
         body: JSON.stringify({ url, siteWide, jobId }),
       });
@@ -278,11 +286,14 @@ function App() {
           } else if (data.status === "crawling" && Date.now() - lastProgressTimestamp > 45000) {
             console.log(`[Crawl Auto-Resume] Progress paused at ${data.crawled_pages}/${data.total_pages}. Triggering continuation chunk from browser...`);
             lastProgressTimestamp = Date.now();
+            const resumeSession = await supabase.auth.getSession();
+            const resumeToken = resumeSession.data.session?.access_token || import.meta.env.VITE_SUPABASE_ANON_KEY;
             fetch(EDGE_FUNCTION_URL, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+                Authorization: `Bearer ${resumeToken}`,
+                apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
               },
               body: JSON.stringify({ url, siteWide: true, jobId }),
             }).catch(err => console.warn("[Crawl Resume Warning]", err));
@@ -666,7 +677,7 @@ function App() {
       <footer className="border-t border-ink-800/60 relative z-10 bg-ink-950/20 glass">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-slate-600">
-            SentinelQA — Continuous Website Quality monitoring. Built with Supabase & React.
+            SentinelQA - Continuous Website Quality monitoring. Built with Supabase & React.
           </p>
           <div className="flex items-center gap-4 text-xs text-slate-600">
             <span>Register to save audit history</span>
