@@ -4,9 +4,10 @@ import { RenderingManager } from "./renderingManager.ts";
 import { FeatureExtractionEngine, ExtractionContext } from "./featureExtraction.ts";
 import { PerformanceManager } from "./performanceManager.ts";
 import { QueueScheduler } from "./queueScheduler.ts";
-import { validateUrlSafe, getRandomUserAgent } from "./securityGateway.ts";
+import { validateUrlSafe, CRAWLER_USER_AGENT } from "./securityGateway.ts";
 import { CrawlDecisionEngine } from "./crawlDecision.ts";
 import { computeQualityScores } from "./scoreCalculator.ts";
+import { parseRobotsTxt, isUrlAllowedByRobots } from "./robotsParser.ts";
 
 export class CrawlOrchestrator {
   private supabase;
@@ -106,8 +107,10 @@ export class CrawlOrchestrator {
   async checkRobotsAndSitemap(baseUrl: string): Promise<{
     robotsTxtExists: boolean;
     robotsTxtContent: string | null;
+    robotsStatus: "ok" | "missing" | "forbidden" | "unreachable";
     sitemapExists: boolean;
     sitemapUrl: string | null;
+    sitemapUrls: string[];
   }> {
     try {
       const domainUrl = new URL("/", baseUrl);
@@ -116,18 +119,21 @@ export class CrawlOrchestrator {
 
       let robotsTxtExists = false;
       let robotsTxtContent: string | null = null;
+      let robotsStatus: "ok" | "missing" | "forbidden" | "unreachable" = "unreachable";
       let sitemapExists = false;
       let detectedSitemapUrl: string | null = null;
+      const sitemapUrls: string[] = [];
 
-      // 1. Fetch robots.txt
+      // 1. Fetch robots.txt using SentinelQABot User-Agent
       const safeRobots = await validateUrlSafe(robotsUrl);
       if (safeRobots.safe) {
         try {
           const res = await fetch(robotsUrl, {
-            headers: { "User-Agent": getRandomUserAgent() },
+            headers: { "User-Agent": CRAWLER_USER_AGENT },
             signal: AbortSignal.timeout(4000),
           });
           if (res.ok) {
+            robotsStatus = "ok";
             robotsTxtExists = true;
             robotsTxtContent = await res.text();
 
@@ -135,9 +141,16 @@ export class CrawlOrchestrator {
             if (sitemapMatch) {
               detectedSitemapUrl = sitemapMatch[1].trim();
             }
+          } else if (res.status === 404 || res.status === 410) {
+            robotsStatus = "missing";
+          } else if (res.status === 401 || res.status === 403) {
+            robotsStatus = "forbidden";
+          } else {
+            robotsStatus = "unreachable";
           }
         } catch (e) {
           console.warn("[CrawlOrchestrator] Failed to check robots.txt:", e);
+          robotsStatus = "unreachable";
         }
       }
 
@@ -147,12 +160,32 @@ export class CrawlOrchestrator {
       if (safeSitemap.safe) {
         try {
           const res = await fetch(targetSitemap, {
-            headers: { "User-Agent": getRandomUserAgent() },
+            headers: { "User-Agent": CRAWLER_USER_AGENT },
             signal: AbortSignal.timeout(4000),
           });
           if (res.ok) {
             sitemapExists = true;
             detectedSitemapUrl = targetSitemap;
+            try {
+              const xmlText = await res.text();
+              const baseHost = new URL(targetSitemap).hostname.replace(/^www\./, "").toLowerCase();
+              const locMatches = xmlText.matchAll(/<loc>\s*(https?:\/\/[^<\s]+)\s*<\/loc>/gi);
+              for (const m of locMatches) {
+                const candidate = m[1].trim();
+                try {
+                  const candidateUrl = new URL(candidate);
+                  const candHost = candidateUrl.hostname.replace(/^www\./, "").toLowerCase();
+                  if (candHost === baseHost && !candidateUrl.pathname.endsWith(".xml")) {
+                    sitemapUrls.push(candidateUrl.origin + candidateUrl.pathname + candidateUrl.search);
+                    if (sitemapUrls.length >= 250) break;
+                  }
+                } catch {
+                  // ignore malformed loc URL
+                }
+              }
+            } catch {
+              // ignore sitemap parse failure
+            }
           }
         } catch (e) {
           console.warn("[CrawlOrchestrator] Failed to check sitemap:", e);
@@ -162,15 +195,19 @@ export class CrawlOrchestrator {
       return {
         robotsTxtExists,
         robotsTxtContent,
+        robotsStatus,
         sitemapExists,
         sitemapUrl: sitemapExists ? targetSitemap : (robotsTxtExists ? detectedSitemapUrl : null),
+        sitemapUrls,
       };
     } catch {
       return {
         robotsTxtExists: false,
         robotsTxtContent: null,
+        robotsStatus: "unreachable",
         sitemapExists: false,
         sitemapUrl: null,
+        sitemapUrls: [],
       };
     }
   }
@@ -210,7 +247,7 @@ export class CrawlOrchestrator {
         const res = await fetch(currentUrl, {
           method: "HEAD",
           redirect: "manual",
-          headers: { "User-Agent": getRandomUserAgent() },
+          headers: { "User-Agent": CRAWLER_USER_AGENT },
           signal: AbortSignal.timeout(3000),
         });
 
@@ -255,7 +292,7 @@ export class CrawlOrchestrator {
     // Mark job status as 'crawling'
     await this.supabase
       .from("crawl_jobs")
-      .update({ status: "crawling" })
+      .update({ status: "crawling", updated_at: new Date().toISOString() })
       .eq("id", jobId);
 
     // Initialize queue with starting URL
@@ -275,6 +312,34 @@ export class CrawlOrchestrator {
       this.checkSecurityTxt(startUrl),
     ]);
 
+    if (domainRobotsSitemap.robotsStatus === "forbidden" || domainRobotsSitemap.robotsStatus === "unreachable") {
+      console.warn(`[CrawlOrchestrator ${jobId}] Aborting crawl because robots.txt status is '${domainRobotsSitemap.robotsStatus}'.`);
+      await this.supabase
+        .from("crawl_jobs")
+        .update({ status: "failed" })
+        .eq("id", jobId);
+      return;
+    }
+
+    const robotsRules = parseRobotsTxt(domainRobotsSitemap.robotsTxtContent);
+    if (!isUrlAllowedByRobots(startUrl, robotsRules)) {
+      console.warn(`[CrawlOrchestrator ${jobId}] Seed URL ${startUrl} is disallowed by robots.txt.`);
+      await this.supabase
+        .from("crawl_jobs")
+        .update({ status: "failed" })
+        .eq("id", jobId);
+      return;
+    }
+
+    if (domainRobotsSitemap.sitemapUrls && domainRobotsSitemap.sitemapUrls.length > 0) {
+      const allowedSitemapUrls = Array.from(new Set(domainRobotsSitemap.sitemapUrls))
+        .filter((u) => isUrlAllowedByRobots(u, robotsRules))
+        .slice(0, 250);
+      if (allowedSitemapUrls.length > 0) {
+        await this.queueScheduler.enqueueUrls(jobId, allowedSitemapUrls);
+      }
+    }
+
     let crawledCount = currentJob?.crawled_pages || 0;
     let totalWords = currentJob?.total_word_count || 0;
     const MAX_SITE_PAGES = 250;
@@ -289,6 +354,11 @@ export class CrawlOrchestrator {
 
       const claimed = await this.queueScheduler.startProcessing(task.id);
       if (!claimed) continue;
+
+      if (!isUrlAllowedByRobots(task.url, robotsRules)) {
+        await this.queueScheduler.failTask(task.id, "Blocked by robots.txt Disallow rule");
+        continue;
+      }
 
       try {
         console.log(`[CrawlOrchestrator ${jobId}] Processing URL (${crawledCount + 1}): ${task.url}`);
@@ -409,8 +479,8 @@ export class CrawlOrchestrator {
           }
         }
 
-        // Deduplicate URLs before enqueuing to prevent Postgres ON CONFLICT cardinality error
-        const uniqueUrls = Array.from(new Set(newUrls));
+        // Deduplicate and filter against robots.txt before enqueuing
+        const uniqueUrls = Array.from(new Set(newUrls)).filter((u) => isUrlAllowedByRobots(u, robotsRules));
         if (uniqueUrls.length > 0) {
           await this.queueScheduler.enqueueUrls(jobId, uniqueUrls);
         }
@@ -446,6 +516,7 @@ export class CrawlOrchestrator {
             crawled_pages: crawledCount,
             total_pages: totalFound || crawledCount,
             total_word_count: totalWords,
+            updated_at: new Date().toISOString(),
           })
           .eq("id", jobId);
 

@@ -1,12 +1,12 @@
 import type { AnalysisResult, KeywordEntry, ParsedPage } from "../types.ts";
 import { generateAiFixes } from "./aiFixEngine.ts";
 import { STOP_WORDS, FILLER_WORDS, tokenize, countSentences, generateNgrams, mapToSortedEntries } from "./shared/stopwords.ts";
-import { calculateFleschReadingEase } from "./analysis/readability.ts";
-import { calculateSeoScore, recommendKeywords, generateMetaSuggestions } from "./analysis/seoAnalyzer.ts";
+import { recommendKeywords, generateMetaSuggestions } from "./analysis/seoAnalyzer.ts";
 import { generateInsights } from "./analysis/insights.ts";
 import { generateActionPlan, calculateGradeCard } from "./analysis/actionPlan.ts";
-import { generateVerificationChecks, calculateConfidence } from "./analysis/verification.ts";
+import { generateVerificationChecks } from "./analysis/verification.ts";
 import { runTechnicalSeoChecks } from "./analysis/technicalSeo.ts";
+import { computeCanonicalScores } from "../../supabase/functions/analyze-seo/scoreCalculator.ts";
 
 export { STOP_WORDS, runTechnicalSeoChecks };
 
@@ -68,12 +68,11 @@ export function analyzePage(parsed: ParsedPage): AnalysisResult {
   const bigrams = mapToSortedEntries(bigramMap, 20);
   const trigrams = mapToSortedEntries(trigramMap, 15);
 
-  // Readability
+  // Canonical scoring & readability
+  const canonical = computeCanonicalScores(parsed);
   const sentenceCount = countSentences(parsed.visibleText);
-  const { score: readabilityScore, label: readabilityLabel } = calculateFleschReadingEase(
-    words,
-    sentenceCount,
-  );
+  const readabilityScore = canonical.readability_score;
+  const readabilityLabel = canonical.readability_label;
 
   // Long words (3+ syllables approximated by length > 7)
   const longWords = words.filter((w) => w.length > 7).length;
@@ -90,8 +89,8 @@ export function analyzePage(parsed: ParsedPage): AnalysisResult {
   // Generate insights
   const insights = generateInsights(parsed, topKeywords, overusedWords, readabilityScore);
 
-  // Calculate SEO score
-  const seoScore = calculateSeoScore(parsed, topKeywords, insights);
+  // Canonical SEO score
+  const seoScore = canonical.seo_score;
 
   // Recommended keywords
   let domain = "";
@@ -108,7 +107,7 @@ export function analyzePage(parsed: ParsedPage): AnalysisResult {
   const actionPlan = generateActionPlan(parsed, insights, topKeywords, overusedWords);
   const gradeCard = calculateGradeCard(parsed, topKeywords, insights);
   const verificationChecks = generateVerificationChecks(parsed, readabilityScore);
-  const confidence = calculateConfidence(parsed, verificationChecks);
+  const confidence = canonical.confidence;
   const techSeoChecks = runTechnicalSeoChecks(parsed);
   const aiFixes = generateAiFixes(parsed, { topKeywords, bigrams, trigrams });
 

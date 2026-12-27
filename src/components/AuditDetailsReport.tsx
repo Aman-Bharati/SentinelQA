@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowLeft, Globe, Sparkles, Share2, ListChecks } from "lucide-react";
+import { Fragment, useState } from "react";
+import { ArrowLeft, Globe, Sparkles, Share2, ListChecks, ChevronDown, ChevronRight, Info } from "lucide-react";
 import type { WebsiteAudit } from "../types";
 import { ScoreGauge } from "./ScoreGauge";
 import { SerpPreview } from "./SerpPreview";
@@ -18,6 +18,7 @@ import { generateAiFixes } from "../lib/aiFixEngine";
 import { SecurityDetailsPanel } from "./SecurityDetailsPanel";
 import { ExportModal } from "./ExportModal";
 import { AccessibilityDetailsPanel } from "./AccessibilityDetailsPanel";
+import { computeCanonicalScores } from "../../supabase/functions/analyze-seo/scoreCalculator";
 
 interface AuditDetailsReportProps {
   audit: WebsiteAudit;
@@ -30,7 +31,10 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
   const [activeTab, setActiveTab] = useState<"overview" | "seo" | "accessibility" | "security" | "content" | "structure" | "performance" | "technical_seo" | "ai_fixes">("overview");
 
   const [showExportModal, setShowExportModal] = useState(false);
-  const [expandedRow, setExpandedRow] = useState<number | null>(null);
+  const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [breakdownFilter, setBreakdownFilter] = useState<"all" | "failed" | "warning" | "passed" | "unsupported">("all");
+  const [showScoringFormula, setShowScoringFormula] = useState(false);
+  const [showConfidenceFactors, setShowConfidenceFactors] = useState(false);
 
   const {
     url,
@@ -147,6 +151,13 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
     }
   }
 
+  const canonical = computeCanonicalScores(parsed as any);
+  const activeConfidence = audit_data?.confidence || canonical.confidence;
+  const activeScoringMeta = audit_data?.scoringMetadata || canonical.scoringMetadata;
+  const activeBreakdown = (audit_data?.breakdown && audit_data.breakdown.length > 0)
+    ? audit_data.breakdown
+    : canonical.breakdown;
+
   // Reconstruct an AnalysisResult shape for backward compatible components
   const legacyResult = {
     parsed,
@@ -155,8 +166,8 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
     stopWordCount: 0,
     bigrams: activeBigrams,
     trigrams: activeTrigrams,
-    readabilityScore: parsed.wordCount > 0 ? content_score : 0, // content score mimics readability/quality index
-    readabilityLabel: "",
+    readabilityScore: canonical.readability_score,
+    readabilityLabel: canonical.readability_label,
     seoScore: seo_score,
     keywordDensity: activeTopKeywords,
     overusedWords: (activeTopKeywords || []).filter((k) => k.density > 4 && k.count > 5),
@@ -176,7 +187,7 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
     actionPlan: [] as any[],
     gradeCard: { overallGrade: "", entries: [] } as any,
     verificationChecks: [] as any[],
-    confidence: { score: 100, label: "High", factors: [] } as any,
+    confidence: activeConfidence,
     contentQuality: {
       totalWords: parsed.wordCount,
       uniqueWords: parsed.wordCount > 0 ? Math.round(parsed.wordCount * 0.45) : 0, // estimate unique words if not direct
@@ -194,14 +205,15 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
   const techSeoTotal = techSeoChecksList.length;
   const techSeoScore = techSeoTotal > 0 ? Math.round((techSeoPassed / techSeoTotal) * 100) : 100;
 
-  const subScores = [
-    { id: "seo", label: "SEO Engine", score: `${seo_score}%`, color: "text-cyan-400" },
-    { id: "technical_seo", label: "Technical SEO", score: `${techSeoScore}%`, color: "text-rose-400" },
-    { id: "accessibility", label: "Accessibility", score: `${accessibility_score}%`, color: "text-indigo-400" },
-    { id: "security", label: "Security Headers", score: `${security_score}%`, color: "text-emerald-400" },
-    { id: "content", label: "Content Index", score: `${content_score}%`, color: "text-amber-400" },
+  const categoryAvailability = activeScoringMeta.categoryAvailability;
+  const subScores: Array<{ id: string; label: string; score: string; color: string; badge?: string }> = [
+    { id: "seo", label: "SEO Engine", score: categoryAvailability?.SEO === false ? "N/A" : `${seo_score}%`, color: "text-cyan-400" },
+    { id: "technical_seo", label: "Technical SEO", score: `${techSeoScore}%`, color: "text-rose-400", badge: "Diagnostic Only" },
+    { id: "accessibility", label: "Accessibility", score: categoryAvailability?.Accessibility === false ? "N/A" : `${accessibility_score}%`, color: "text-indigo-400" },
+    { id: "security", label: "Security Headers", score: categoryAvailability?.Security === false ? "N/A" : `${security_score}%`, color: "text-emerald-400" },
+    { id: "content", label: "Content Index", score: categoryAvailability?.Content === false ? "N/A" : `${content_score}%`, color: "text-amber-400" },
     { id: "performance", label: "Performance", score: performance_score !== null ? `${performance_score}%` : "N/A", color: "text-purple-400" },
-    { id: "ai_fixes", label: "AI Fix Engine", score: "🤖 AI Fixes", color: "text-cyan-400" },
+    { id: "ai_fixes", label: "Suggested Code Fixes", score: "Code Fixes", color: "text-cyan-400" },
   ];
 
   return (
@@ -266,15 +278,94 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
 
         {/* Main Score Card Header */}
         <div className="bg-ink-850/60 glass border border-ink-700 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-8 shadow-xl">
-          <ScoreGauge score={overall_score} label="Overall Score" sublabel="Web Quality Rating" size="lg" />
+          <div className="flex flex-col items-center gap-2">
+            <ScoreGauge score={overall_score} label="Overall Score" sublabel="Web Quality Rating" size="lg" />
+            {!activeScoringMeta.performanceIncluded && (
+              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-center">
+                Performance excluded ({activeScoringMeta.categoriesEvaluated}/{activeScoringMeta.totalCategories} pillars)
+              </span>
+            )}
+          </div>
           <div className="flex-1 w-full min-w-0">
-            <h2 className="text-xl md:text-2xl font-display font-bold text-slate-50 truncate">
-              {parsed.title || "Untitled Website"}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl md:text-2xl font-display font-bold text-slate-50 truncate">
+                {parsed.title || "Untitled Website"}
+              </h2>
+              <span
+                className={`text-[11px] font-mono px-2.5 py-1 rounded-full border font-semibold ${
+                  activeConfidence.score >= 75
+                    ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-400"
+                    : activeConfidence.score >= 50
+                      ? "bg-amber-500/10 border-amber-500/25 text-amber-300"
+                      : "bg-rose-500/10 border-rose-500/25 text-rose-400"
+                }`}
+              >
+                Confidence: {activeConfidence.score}% ({activeConfidence.label})
+              </span>
+            </div>
             <p className="text-sm font-mono text-slate-500 truncate mt-1 flex items-center gap-1.5">
               <Globe className="w-4 h-4 text-slate-500 shrink-0" />
               {url}
             </p>
+            {parsed.isClientRendered ? (
+              <div className="mt-3 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200">
+                Static HTML analysis only — JavaScript-rendered content was not evaluated.
+              </div>
+            ) : activeConfidence.scopeNote ? (
+              <p className="text-[11px] text-slate-400 mt-2">{activeConfidence.scopeNote}</p>
+            ) : null}
+
+            {/* Compact expandable Scoring Formula & Confidence Factors */}
+            <div className="flex flex-wrap items-center gap-2 mt-3">
+              <button
+                type="button"
+                onClick={() => setShowScoringFormula((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-ink-900/60 border border-ink-800 text-slate-300 hover:border-cyan-500/30 transition-colors"
+              >
+                <Info className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Scoring Formula ({activeScoringMeta.categoriesEvaluated}/{activeScoringMeta.totalCategories} pillars)</span>
+                {showScoringFormula ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowConfidenceFactors((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-ink-900/60 border border-ink-800 text-slate-300 hover:border-cyan-500/30 transition-colors"
+              >
+                <Info className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Confidence Factors ({activeConfidence.factors.length})</span>
+                {showConfidenceFactors ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {showScoringFormula && (
+              <div className="mt-2.5 p-3 rounded-xl bg-ink-900/60 border border-ink-800 text-xs text-slate-300 space-y-1">
+                <p className="font-mono text-[11px] text-cyan-300">{activeScoringMeta.formulaDescription}</p>
+                <p className="text-[11px] text-slate-400">
+                  Evaluated {activeScoringMeta.supportedChecksCount} supported check(s); {activeScoringMeta.unsupportedChecksCount} unsupported check(s) excluded (never counted as passed). Technical SEO is diagnostic-only and excluded from the Overall Score.
+                </p>
+              </div>
+            )}
+
+            {showConfidenceFactors && (
+              <div className="mt-2.5 p-3 rounded-xl bg-ink-900/60 border border-ink-800 text-xs space-y-1.5">
+                {activeConfidence.factors.map((f, idx) => (
+                  <div key={`conf-${idx}`} className="flex items-start justify-between gap-3">
+                    <span className="font-medium text-slate-200">{f.label}</span>
+                    <span
+                      className={`text-[11px] font-mono text-right ${
+                        f.status === "good"
+                          ? "text-emerald-400"
+                          : f.status === "warning"
+                            ? "text-amber-300"
+                            : "text-rose-400"
+                      }`}
+                    >
+                      {f.detail}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
               <div className="bg-ink-900/35 border border-ink-800/40 rounded-xl p-3 text-center">
@@ -300,7 +391,7 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
         </div>
 
         {/* Sub-scores Grid Selector */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
           <button
             onClick={() => setActiveTab("overview")}
             className={`p-4 rounded-xl border text-center transition-all ${activeTab === "overview"
@@ -322,6 +413,11 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
             >
               <p className="text-sm font-semibold">{sub.label}</p>
               <p className={`text-sm font-display font-bold mt-1 ${sub.color}`}>{sub.score}</p>
+              {sub.badge && (
+                <span className="block text-[9px] font-mono uppercase tracking-wider text-slate-500 mt-0.5">
+                  {sub.badge}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -336,117 +432,141 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
 
                 {/* Scoring Engine Breakdown */}
                 <div className="bg-ink-850/60 glass border border-ink-700 rounded-2xl p-6 space-y-4">
-                  <div>
-                    <h3 className="font-display font-semibold text-slate-100 text-base flex items-center gap-2">
-                      <ListChecks className="w-4.5 h-4.5 text-cyan-400" />
-                      Engine Grading Breakdown
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Transparent points checklist evaluated for each audit category module.
-                    </p>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display font-semibold text-slate-100 text-base flex items-center gap-2">
+                        <ListChecks className="w-4.5 h-4.5 text-cyan-400" />
+                        Engine Grading Breakdown
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-1">
+                        Click any row to inspect measured evidence, expected criteria, and impact.
+                      </p>
+                    </div>
+
+                    {/* Status Filters with Result Counts */}
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter checks by status">
+                      {(
+                        [
+                          { id: "all", label: "All", count: activeBreakdown.length },
+                          { id: "failed", label: "Failed", count: activeBreakdown.filter((c: any) => c.status === "failed").length },
+                          { id: "warning", label: "Warnings", count: activeBreakdown.filter((c: any) => c.status === "warning").length },
+                          { id: "passed", label: "Passed", count: activeBreakdown.filter((c: any) => c.status === "passed").length },
+                          { id: "unsupported", label: "Unsupported", count: activeBreakdown.filter((c: any) => c.status === "unsupported").length },
+                        ] as const
+                      ).map((pill) => (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => {
+                            setBreakdownFilter(pill.id);
+                            setExpandedRow(null);
+                          }}
+                          className={`text-[11px] font-mono px-2.5 py-1 rounded-lg border transition-colors ${
+                            breakdownFilter === pill.id
+                              ? "bg-cyan-500/15 border-cyan-500/35 text-cyan-300 font-semibold"
+                              : "bg-ink-900/50 border-ink-800 text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          {pill.label} ({pill.count})
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs text-slate-300">
                       <thead>
                         <tr className="border-b border-ink-800 text-[10px] text-slate-400 uppercase tracking-wider">
+                          <th className="py-2.5 w-6" aria-label="Expand" />
                           <th className="py-2.5">Category</th>
                           <th className="py-2.5">Check / Rule</th>
-                          <th className="py-2.5 text-center">Points</th>
+                          <th className="py-2.5">Severity</th>
+                          <th className="py-2.5 text-center">Status / Points</th>
                           <th className="py-2.5">Diagnostic</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-ink-850/60">
-                        {(audit.audit_data.breakdown || [
-                          {
-                            category: "SEO",
-                            check: "Title Tag Presence",
-                            score: parsed.title ? 8 : 0,
-                            maxScore: 8,
-                            status: parsed.title ? "passed" : "failed",
-                            impact: parsed.title ? "Page title is configured." : "Title tag is missing.",
-                          },
-                          {
-                            category: "SEO",
-                            check: "Meta Description Presence",
-                            score: parsed.metaDescription ? 8 : 0,
-                            maxScore: 8,
-                            status: parsed.metaDescription ? "passed" : "failed",
-                            impact: parsed.metaDescription ? "Meta description is defined." : "Meta description tag is missing.",
-                          },
-                          {
-                            category: "Accessibility",
-                            check: "HTML Lang Declared",
-                            score: parsed.accessibilityFlags?.hasLang ? 25 : 0,
-                            maxScore: 25,
-                            status: parsed.accessibilityFlags?.hasLang ? "passed" : "failed",
-                            impact: parsed.accessibilityFlags?.hasLang ? "Language code is set." : "Missing lang attribute on <html> element.",
-                          },
-                          {
-                            category: "Security",
-                            check: "Content Security Policy (CSP)",
-                            score: parsed.securityHeaders?.hasCsp ? 25 : 0,
-                            maxScore: 25,
-                            status: parsed.securityHeaders?.hasCsp ? "passed" : "failed",
-                            impact: parsed.securityHeaders?.hasCsp ? "CSP rules defined in headers." : "Missing CSP header.",
-                          },
-                          {
-                            category: "Security",
-                            check: "Strict-Transport-Security (HSTS)",
-                            score: parsed.securityHeaders?.hasHsts ? 25 : 0,
-                            maxScore: 25,
-                            status: parsed.securityHeaders?.hasHsts ? "passed" : "failed",
-                            impact: parsed.securityHeaders?.hasHsts ? "HSTS force-https rule defined." : "Missing HSTS header.",
-                          }
-                        ]).map((item: any, idx: number) => {
-                          const isExpanded = expandedRow === idx;
-                          return (
-                            <>
-                              <tr
-                                key={`row-${idx}`}
-                                onClick={() => setExpandedRow(isExpanded ? null : idx)}
-                                className="hover:bg-ink-900/40 cursor-pointer transition-all border-b border-ink-900/50"
-                              >
-                                <td className="py-3 font-medium text-slate-400">{item.category}</td>
-                                <td className="py-3 text-slate-200 font-semibold">{item.check}</td>
-                                <td className="py-3 text-center font-mono font-bold">
-                                  <span className={item.status === "passed" ? "text-emerald-400" : item.status === "failed" ? "text-rose-400" : "text-amber-400"}>
-                                    {item.score}/{item.maxScore}
-                                  </span>
-                                </td>
-                                <td className="py-3 text-slate-400 truncate max-w-[180px]" title={item.impact}>{item.impact}</td>
-                              </tr>
-                              {isExpanded && (
-                                <tr key={`expand-${idx}`} className="bg-ink-900/20">
-                                  <td colSpan={4} className="p-4 border-b border-ink-800">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs leading-relaxed text-slate-300">
-                                      <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
-                                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Measured Value</p>
-                                        <p className="font-mono text-slate-100 font-semibold">{item.measuredValue || "N/A"}</p>
-                                      </div>
-                                      <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
-                                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Calculation / Weight Formula</p>
-                                        <p className="text-slate-100 font-medium">{item.formula || `${item.maxScore} maximum points`}</p>
-                                      </div>
-                                      <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80 sm:col-span-2">
-                                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Diagnostic Reason</p>
-                                        <p className="text-slate-200">{item.impact}</p>
-                                      </div>
-                                      <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
-                                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Improvement Opportunity</p>
-                                        <p className="text-cyan-400 font-medium">{item.opportunity || "No fixes required."}</p>
-                                      </div>
-                                      <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
-                                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Expected Impact</p>
-                                        <p className="text-emerald-400 font-semibold">{item.expectedImpact || `+${item.maxScore} score increase`}</p>
-                                      </div>
-                                    </div>
+                        {activeBreakdown
+                          .filter((item: any) => breakdownFilter === "all" || item.status === breakdownFilter)
+                          .map((item: any, idx: number) => {
+                            const rowKey = item.id || `${item.category}-${item.check}-${idx}`;
+                            const isExpanded = expandedRow === rowKey;
+                            const isUnsupported = item.status === "unsupported";
+                            const severityVal = (item.severity || (item.status === "failed" ? "high" : item.status === "warning" ? "medium" : "info")) as string;
+                            const severityStyle =
+                              severityVal === "critical"
+                                ? "bg-rose-500/20 text-rose-300 border-rose-500/35"
+                                : severityVal === "high"
+                                  ? "bg-rose-500/10 text-rose-300 border-rose-500/25"
+                                  : severityVal === "medium"
+                                    ? "bg-amber-500/10 text-amber-300 border-amber-500/25"
+                                    : severityVal === "low"
+                                      ? "bg-cyan-500/10 text-cyan-300 border-cyan-500/25"
+                                      : "bg-slate-500/10 text-slate-400 border-slate-500/20";
+                            return (
+                              <Fragment key={rowKey}>
+                                <tr
+                                  onClick={() => setExpandedRow(isExpanded ? null : rowKey)}
+                                  className="hover:bg-ink-900/40 cursor-pointer transition-all border-b border-ink-900/50"
+                                >
+                                  <td className="py-3 text-slate-500">
+                                    {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                                  </td>
+                                  <td className="py-3 font-medium text-slate-400">{item.category}</td>
+                                  <td className="py-3 text-slate-200 font-semibold">{item.check}</td>
+                                  <td className="py-3">
+                                    <span className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border ${severityStyle}`}>
+                                      {severityVal}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 text-center font-mono font-bold">
+                                    {isUnsupported ? (
+                                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                                        Unsupported
+                                      </span>
+                                    ) : (
+                                      <span className={item.status === "passed" ? "text-emerald-400" : item.status === "failed" ? "text-rose-400" : "text-amber-400"}>
+                                        {item.status === "passed" ? "Passed" : item.status === "failed" ? "Failed" : "Warning"} · {item.score}/{item.maxScore}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 text-slate-400 truncate max-w-[180px]" title={item.unsupportedReason || item.impact}>
+                                    {item.unsupportedReason || item.impact}
                                   </td>
                                 </tr>
-                              )}
-                            </>
-                          );
-                        })}
+                                {isExpanded && (
+                                  <tr className="bg-ink-900/20">
+                                    <td colSpan={6} className="p-4 border-b border-ink-800">
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs leading-relaxed text-slate-300">
+                                        <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
+                                          <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Measured Value</p>
+                                          <p className="font-mono text-slate-100 font-semibold">{item.measuredValue || "N/A"}</p>
+                                        </div>
+                                        <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
+                                          <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Calculation / Weight Formula</p>
+                                          <p className="text-slate-100 font-medium">{item.formula || `${item.maxScore} maximum points`}</p>
+                                        </div>
+                                        <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80 sm:col-span-2">
+                                          <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
+                                            {isUnsupported ? "Why Check Was Unsupported" : "Diagnostic Reason"}
+                                          </p>
+                                          <p className="text-slate-200">{item.unsupportedReason || item.impact}</p>
+                                        </div>
+                                        <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
+                                          <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Improvement Opportunity</p>
+                                          <p className="text-cyan-400 font-medium">{item.opportunity || "No fixes required."}</p>
+                                        </div>
+                                        <div className="space-y-1.5 p-3 bg-ink-950/40 rounded-xl border border-ink-900/80">
+                                          <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Expected Impact</p>
+                                          <p className="text-emerald-400 font-semibold">{item.expectedImpact || `+${item.maxScore} score increase`}</p>
+                                        </div>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )}
+                              </Fragment>
+                            );
+                          })}
                       </tbody>
                     </table>
                   </div>
@@ -524,11 +644,22 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                 <p className="text-xs text-slate-500 mt-1">Analyzed actual network response timings and resource payloads collected during crawling.</p>
               </div>
 
-              {parsed.performanceDetails ? (
+              {parsed.performanceDetails && (
+                parsed.performanceDetails.lcp !== null ||
+                parsed.performanceDetails.cls !== null ||
+                parsed.performanceDetails.fcp !== null ||
+                parsed.performanceDetails.tbt !== null ||
+                parsed.performanceDetails.speedIndex !== null
+              ) ? (
                 <div className="p-5 bg-ink-900/40 border border-ink-800 rounded-xl space-y-4">
-                  <div>
-                    <h4 className="text-xs font-semibold text-slate-200 uppercase tracking-wider font-mono">Google Lighthouse Core Web Vitals</h4>
-                    <p className="text-[11px] text-slate-400 mt-1">Real synthetic performance metrics measured using PageSpeed Insights API.</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-semibold text-slate-200 uppercase tracking-wider font-mono">Google Lighthouse Core Web Vitals</h4>
+                      <p className="text-[11px] text-slate-400 mt-1">Real synthetic performance metrics measured using PageSpeed Insights API.</p>
+                    </div>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
+                      Source: PageSpeed Insights (PSI)
+                    </span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -628,10 +759,21 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
                     </div>
                   </div>
                 </div>
+              ) : performance_score !== null ? (
+                <div className="p-5 bg-amber-500/5 border border-amber-500/25 rounded-xl text-center py-6">
+                  <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 mb-2">
+                    Source: HTTP Crawl Timings Only (PSI Unavailable)
+                  </span>
+                  <p className="text-slate-200 text-sm font-medium">Google Lighthouse Core Web Vitals (PSI) were unavailable for this audit.</p>
+                  <p className="text-slate-400 text-xs mt-1">The {performance_score}% Performance score was calculated from direct HTTP TTFB and crawl load timings below, not synthetic Lighthouse Core Web Vitals.</p>
+                </div>
               ) : (
                 <div className="p-5 bg-ink-900/40 border border-ink-800 rounded-xl text-center py-8">
-                  <p className="text-slate-400 text-sm font-medium">Google Lighthouse Core Web Vitals are currently unavailable.</p>
-                  <p className="text-slate-500 text-xs mt-1">This report was generated using fallback measurements.</p>
+                  <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-500/10 border border-slate-500/20 text-slate-400 mb-2">
+                    Performance Score Unavailable
+                  </span>
+                  <p className="text-slate-300 text-sm font-medium">Neither PageSpeed Insights nor HTTP timing measurements were available.</p>
+                  <p className="text-slate-500 text-xs mt-1">Performance was excluded from the Overall Score rather than assigned a fabricated value.</p>
                 </div>
               )}
 
@@ -875,15 +1017,15 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
           </div>
         </section>
 
-        {/* Section 10: AI Fix Engine Recommendations */}
+        {/* Section 10: Suggested Code Fixes */}
         <section className="print-page-break-avoid space-y-4">
-          <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide border-b border-slate-200 pb-2">10. AI-Powered Fix Recommendations</h2>
+          <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide border-b border-slate-200 pb-2">10. Suggested Code Fixes</h2>
           <AiFixEnginePanel aiFixes={generateAiFixes(parsed, legacyResult) as any} />
         </section>
       </div>
 
       {showExportModal && (
-        <ExportModal audit={audit} onClose={() => setShowExportModal(false)} />
+        <ExportModal audit={audit} isPublicShare={isPublicShare} onClose={() => setShowExportModal(false)} />
       )}
     </div>
   );

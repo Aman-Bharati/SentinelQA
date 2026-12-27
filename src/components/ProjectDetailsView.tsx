@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
-import { Plus, Globe, Play, Trash2, Loader2, Clock /*, Lock*/ } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Plus, Globe, Play, Trash2, Loader2, ArrowRight, GitCompare, AlertTriangle /*, Clock*/ } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import type { Project, WebsiteAudit } from "../types";
+import { compareAudits } from "../lib/analysis/historyDiff";
 import { ScoreTrendChart } from "./ScoreTrendChart";
 import { CompetitorPanel } from "./CompetitorPanel";
 import { HistoryRegressionPanel } from "./HistoryRegressionPanel";
-import { KeywordIntelligence } from "./KeywordIntelligence";
+// KeywordIntelligence preserved for future release (currently hidden as experimental)
+// import { KeywordIntelligence } from "./KeywordIntelligence";
 import { HistoricalAuditList } from "./HistoricalAuditList";
 // Payments/subscriptions currently disabled — uncomment for future use:
 // import { getTierLimits } from "../lib/subscription";
@@ -29,8 +31,7 @@ export function ProjectDetailsView({
   const [newProjectDomain, setNewProjectDomain] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [monitorInterval, setMonitorInterval] = useState<"manual" | "daily" | "weekly" | "monthly">("manual");
-  const [activeTab, setActiveTab] = useState<"history" | "competitors" | "keywords">("history");
+  const [activeTab, setActiveTab] = useState<"history" | "competitors">("history");
   const [siteWide, setSiteWide] = useState(false);
 
   // Payments/subscriptions currently disabled — uncomment for future use:
@@ -63,42 +64,13 @@ export function ProjectDetailsView({
   //   })();
   // }, []);
 
-  useEffect(() => {
-    if (selectedProjectId) {
-      const saved = localStorage.getItem(`monitor_interval_${selectedProjectId}`);
-      setMonitorInterval((saved as any) || "manual");
-    }
-  }, [selectedProjectId]);
-
-  const handleScheduleChange = (val: "manual" | "daily" | "weekly" | "monthly") => {
-    // if (val !== "manual" && userTier === "free") {
-    //   setUpgradeReason("Automated recurring monitoring schedules require a Pro or Agency subscription.");
-    //   setShowUpgradeModal(true);
-    //   return;
-    // }
-    setMonitorInterval(val);
-    if (selectedProjectId) {
-      localStorage.setItem(`monitor_interval_${selectedProjectId}`, val);
-    }
-  };
-
-  const getNextRunText = () => {
-    if (monitorInterval === "manual") return "Continuous monitoring paused. Crawl on demand only.";
-    const now = new Date();
-    if (monitorInterval === "daily") {
-      now.setDate(now.getDate() + 1);
-      return `Next auto-crawl: Tomorrow at ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    }
-    if (monitorInterval === "weekly") {
-      now.setDate(now.getDate() + 7);
-      return `Next auto-crawl: ${now.toLocaleDateString()} at ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    }
-    if (monitorInterval === "monthly") {
-      now.setDate(now.getDate() + 30);
-      return `Next auto-crawl: ${now.toLocaleDateString()} at ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    }
-    return "";
-  };
+  // Simulated localStorage monitoring scheduler hidden until real backend cron is implemented.
+  // useEffect(() => {
+  //   if (selectedProjectId) {
+  //     const saved = localStorage.getItem(`monitor_interval_${selectedProjectId}`);
+  //     setMonitorInterval((saved as any) || "manual");
+  //   }
+  // }, [selectedProjectId]);
 
   // Fetch Projects
   const fetchProjects = async () => {
@@ -178,8 +150,8 @@ export function ProjectDetailsView({
     let domain = newProjectDomain.trim().toLowerCase();
     if (!domain) return;
 
-    // Normalize domain
-    domain = domain.replace(/^(https?:\/\/)?(www\.)?/, "");
+    // Normalize domain (strip protocol, www, and any trailing path/slash)
+    domain = domain.replace(/^(https?:\/\/)?(www\.)?/, "").replace(/\/.*$/, "");
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -203,7 +175,11 @@ export function ProjectDetailsView({
       setNewProjectName("");
       setNewProjectDomain("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add project");
+      const msg =
+        err instanceof Error
+          ? err.message
+          : (err as { message?: string } | null)?.message;
+      setError(msg || "Failed to add project");
     }
   };
 
@@ -242,6 +218,31 @@ export function ProjectDetailsView({
   };
 
   const activeProject = projects.find((p) => p.id === selectedProjectId);
+  const regressionRef = useRef<HTMLDivElement | null>(null);
+
+  const latestAudit = audits[0] || null;
+  const previousAudit = audits[1] || null;
+  const latestComparison =
+    latestAudit && previousAudit ? compareAudits(previousAudit, latestAudit) : null;
+  const latestBreakdown = latestAudit?.audit_data?.breakdown;
+  const hasLatestBreakdown = Array.isArray(latestBreakdown) && latestBreakdown.length > 0;
+  const latestFailedCount = hasLatestBreakdown
+    ? latestBreakdown.filter((c) => c.status === "failed").length
+    : null;
+  const latestWarningCount = hasLatestBreakdown
+    ? latestBreakdown.filter((c) => c.status === "warning").length
+    : null;
+  const latestUnsupportedCount = hasLatestBreakdown
+    ? latestBreakdown.filter((c) => c.status === "unsupported").length
+    : null;
+  const latestStatusLabel = latestAudit
+    ? latestAudit.audit_data?.parsed?.error ||
+      (latestAudit.audit_data?.parsed?.statusCode && latestAudit.audit_data.parsed.statusCode >= 400)
+      ? "HTTP / Fetch Error"
+      : latestAudit.audit_data?.parsed?.isClientRendered
+        ? "Partial (Static HTML)"
+        : "Completed"
+    : null;
 
   return (
     <>
@@ -311,8 +312,8 @@ export function ProjectDetailsView({
                   </a>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-400 select-none mr-2 bg-ink-900/40 p-2 px-3 rounded-xl border border-ink-800 hover:border-ink-755 hover:bg-ink-900/60 transition-all select-none">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-400 select-none bg-ink-900/40 p-2 px-3 rounded-xl border border-ink-800 hover:bg-ink-900/60 transition-all">
                     <input
                       type="checkbox"
                       checked={siteWide}
@@ -352,33 +353,7 @@ export function ProjectDetailsView({
                 </div>
               </div>
 
-              {/* Continuous Monitoring Schedule Config */}
-              <div className="bg-ink-850/60 glass border border-ink-700 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
-                    <Clock className="w-5 h-5 text-cyan-400" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-slate-200">Continuous Audit Monitoring</h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{getNextRunText()}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 bg-ink-950 p-1.5 rounded-xl border border-ink-800">
-                  {(["manual", "daily", "weekly", "monthly"] as const).map((interval) => (
-                    <button
-                      key={interval}
-                      onClick={() => handleScheduleChange(interval)}
-                      className={`px-3 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider transition-all ${monitorInterval === interval
-                          ? "bg-cyan-500 text-ink-950 shadow-md font-bold"
-                          : "text-slate-400 hover:text-slate-200 hover:bg-ink-900/40"
-                        }`}
-                    >
-                      {interval === "manual" ? "Paused" : interval}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* Simulated Continuous Monitoring Schedule Config hidden until real backend cron is implemented */}
 
               {/* Tab Swapping Header */}
               <div className="flex border-b border-ink-800">
@@ -400,19 +375,89 @@ export function ProjectDetailsView({
                 >
                   Competitor Intelligence
                 </button>
-                <button
-                  onClick={() => setActiveTab("keywords")}
-                  className={`py-3 px-6 text-sm font-semibold border-b-2 transition-all ${activeTab === "keywords"
-                      ? "border-cyan-500 text-cyan-400 font-bold"
-                      : "border-transparent text-slate-400 hover:text-slate-200"
-                    }`}
-                >
-                  Keyword Intelligence
-                </button>
               </div>
 
               {activeTab === "history" ? (
                 <>
+                  {/* Latest Audit Summary */}
+                  {latestAudit ? (
+                    <div className="bg-ink-850/60 glass border border-ink-700 rounded-2xl p-5 space-y-4">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 font-semibold">
+                              Latest Audit
+                            </span>
+                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-ink-900 border border-ink-700 text-slate-300">
+                              {latestStatusLabel}
+                            </span>
+                            <span className="text-xs text-slate-400 font-mono">
+                              {new Date(latestAudit.created_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-baseline gap-4 mt-3">
+                            <div>
+                              <span className="text-xs text-slate-400 block">Overall Score</span>
+                              <span className="text-2xl font-display font-bold text-slate-50">
+                                {latestAudit.overall_score}
+                                <span className="text-xs text-slate-500 font-normal"> / 100</span>
+                              </span>
+                            </div>
+                            <div className="h-8 w-px bg-ink-800 hidden sm:block" />
+                            <div className="flex flex-wrap items-center gap-3 text-xs">
+                              <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 font-mono">
+                                Failed: {latestFailedCount !== null ? latestFailedCount : "N/A"}
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 font-mono">
+                                Warnings: {latestWarningCount !== null ? latestWarningCount : "N/A"}
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-slate-500/10 border border-slate-500/20 text-slate-300 font-mono">
+                                Unsupported: {latestUnsupportedCount !== null ? latestUnsupportedCount : "N/A"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onSelectAudit(latestAudit)}
+                            className="inline-flex items-center gap-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 font-semibold text-xs px-4 py-2 rounded-xl transition-colors"
+                          >
+                            View Latest Report
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          {latestComparison && latestComparison.scopeCompatible ? (
+                            <button
+                              type="button"
+                              onClick={() => regressionRef.current?.scrollIntoView({ behavior: "smooth" })}
+                              className="inline-flex items-center gap-1.5 bg-ink-900 hover:bg-ink-800 border border-ink-700 text-slate-200 font-semibold text-xs px-4 py-2 rounded-xl transition-colors"
+                            >
+                              <GitCompare className="w-3.5 h-3.5 text-cyan-400" />
+                              Compare Latest vs. Baseline
+                            </button>
+                          ) : latestComparison && !latestComparison.scopeCompatible ? (
+                            <span
+                              title={latestComparison.scopeWarnings.join(" ")}
+                              className="inline-flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs px-3 py-2 rounded-xl"
+                            >
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                              Comparison Incompatible
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-ink-850/40 border border-ink-800 rounded-2xl p-6 text-center">
+                      <p className="text-sm font-medium text-slate-300">No audits have been run for this project yet.</p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Click &ldquo;Run Audit&rdquo; above to capture your first baseline snapshot.
+                      </p>
+                    </div>
+                  )}
+
                   {/* Score History Trends */}
                   {audits.length > 1 && (
                     <ScoreTrendChart audits={audits} />
@@ -420,7 +465,9 @@ export function ProjectDetailsView({
 
                   {/* Regression Detector */}
                   {audits.length > 1 && (
-                    <HistoryRegressionPanel audits={audits} />
+                    <div ref={regressionRef}>
+                      <HistoryRegressionPanel audits={audits} projectName={activeProject?.name} />
+                    </div>
                   )}
 
                   {/* Audits List */}
@@ -431,10 +478,8 @@ export function ProjectDetailsView({
                     emptyMessage='No audits performed yet. Click "Run Audit" above to launch the first check.'
                   />
                 </>
-              ) : activeTab === "competitors" ? (
-                <CompetitorPanel projectId={activeProject.id} latestAudit={audits[0] || null} />
               ) : (
-                <KeywordIntelligence project={activeProject} />
+                <CompetitorPanel projectId={activeProject.id} latestAudit={audits[0] || null} />
               )}
             </>
           ) : (
@@ -442,7 +487,7 @@ export function ProjectDetailsView({
               <Globe className="w-12 h-12 text-slate-600 mx-auto mb-4 opacity-40 animate-pulse-soft" />
               <h2 className="text-lg font-display font-semibold text-slate-200">Start tracking website quality</h2>
               <p className="text-sm text-slate-500 mt-2 max-w-sm mx-auto leading-relaxed">
-                Add your domain name or website to SentinelQA to configure automated checks, audits, and health dashboards.
+                Add your website to run on-demand pre-launch QA audits, compare re-audits, and export client-ready reports.
               </p>
               <button
                 onClick={handleOpenAddModal}

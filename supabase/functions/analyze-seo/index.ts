@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
-import { isRateLimited, normalizeUrl, validateUrlSafe } from "./securityGateway.ts";
+import { checkPersistentRateLimit, normalizeUrl, validateUrlSafe } from "./securityGateway.ts";
 import { CrawlDecisionEngine } from "./crawlDecision.ts";
 import { RenderingManager } from "./renderingManager.ts";
 import { DOMParserWrapper } from "./parser.ts";
@@ -145,11 +145,31 @@ Deno.serve(async (req: Request) => {
     req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
     "unknown-client";
 
-  if (isRateLimited(clientIp)) {
-    return new Response(
-      JSON.stringify({ error: "Too many crawl requests from this IP. Please wait a minute before trying again." }),
-      { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+  // @ts-ignore
+  const envSupabaseUrl = typeof Deno !== "undefined" ? Deno.env.get("SUPABASE_URL") : undefined;
+  // @ts-ignore
+  const envServiceKey = typeof Deno !== "undefined" ? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") : undefined;
+  const authHeaderRaw = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  const isInternalServiceCall = Boolean(envServiceKey && authHeaderRaw === `Bearer ${envServiceKey}`);
+
+  if (!isInternalServiceCall) {
+    const rateCheck = await checkPersistentRateLimit(clientIp, envSupabaseUrl, envServiceKey);
+    if (rateCheck.limited) {
+      return new Response(
+        JSON.stringify({
+          error: "Too many crawl requests from this IP. Please wait a minute before trying again.",
+          rateLimitMode: rateCheck.persistent ? "persistent" : "in_memory_fallback",
+        }),
+        {
+          status: 429,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "X-RateLimit-Mode": rateCheck.persistent ? "persistent" : "in_memory_fallback",
+          },
+        }
+      );
+    }
   }
 
   const urlObj = new URL(req.url);
@@ -267,11 +287,19 @@ Deno.serve(async (req: Request) => {
         const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
         const { data: crawlJob, error: crawlJobErr } = await supabaseAdmin
           .from("crawl_jobs")
-          .select("user_id")
+          .select("user_id, project_id, status")
           .eq("id", jobId)
           .maybeSingle();
 
-        if (crawlJobErr || !crawlJob) {
+        if (crawlJobErr) {
+          console.error("[analyze-seo] crawl_jobs lookup error:", crawlJobErr);
+          return new Response(
+            JSON.stringify({ error: `Failed to load crawl job: ${crawlJobErr.message}` }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+
+        if (!crawlJob) {
           return new Response(
             JSON.stringify({ error: "Crawl job not found." }),
             { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -282,7 +310,28 @@ Deno.serve(async (req: Request) => {
           return new Response(
             JSON.stringify({ error: "Forbidden: you do not own this crawl job." }),
             { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-          );
+        );
+        }
+
+        if (crawlJob.project_id && crawlJob.status === "pending") {
+          await supabaseAdmin.rpc("expire_stale_crawl_jobs", {
+            p_project_id: crawlJob.project_id,
+            p_max_age_minutes: 10,
+          });
+          const { data: activeSiblings } = await supabaseAdmin
+            .from("crawl_jobs")
+            .select("id")
+            .eq("project_id", crawlJob.project_id)
+            .in("status", ["pending", "crawling"])
+            .neq("id", jobId)
+            .limit(1);
+
+          if (activeSiblings && activeSiblings.length > 0) {
+            return new Response(
+              JSON.stringify({ error: "Another site-wide crawl is already active for this project." }),
+              { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+            );
+          }
         }
       }
 

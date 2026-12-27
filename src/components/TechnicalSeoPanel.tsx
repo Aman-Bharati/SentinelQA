@@ -35,7 +35,7 @@ export function TechnicalSeoPanel({ checks }: TechnicalSeoPanelProps) {
           </div>
           <div>
             <h3 className="text-lg font-display font-bold text-slate-50">Technical SEO Engine</h3>
-            <p className="text-xs text-slate-400 mt-0.5">Automated crawling diagnostics for search visibility and outline compliance.</p>
+            <p className="text-xs text-slate-400 mt-0.5">Static crawling diagnostics for search visibility and outline compliance.</p>
           </div>
         </div>
 

@@ -233,6 +233,7 @@ export interface VerificationCheck {
 export interface ConfidenceScore {
   score: number;
   label: string;
+  scopeNote?: string;
   factors: { label: string; status: "good" | "warning" | "bad"; detail: string }[];
 }
 
@@ -288,17 +289,39 @@ export interface WebsiteAudit {
     bigrams: PhraseEntry[];
     trigrams: PhraseEntry[];
     breakdown?: {
+      id?: string;
       category: string;
       check: string;
       score: number;
       maxScore: number;
-      status: "passed" | "failed" | "warning";
+      status: "passed" | "failed" | "warning" | "unsupported";
+      severity?: "critical" | "high" | "medium" | "low" | "info";
       impact: string;
       measuredValue?: string;
+      expectedValue?: string;
+      evidence?: string;
       formula?: string;
       opportunity?: string;
       expectedImpact?: string;
+      suggestedFix?: string;
+      unsupportedReason?: string;
     }[];
+    confidence?: ConfidenceScore;
+    scoringMetadata?: {
+      performanceIncluded: boolean;
+      categoriesEvaluated: number;
+      totalCategories: number;
+      supportedChecksCount: number;
+      unsupportedChecksCount: number;
+      formulaDescription: string;
+      categoryAvailability?: {
+        SEO: boolean;
+        Accessibility: boolean;
+        Security: boolean;
+        Content: boolean;
+        Performance: boolean;
+      };
+    };
     securityHeaders: {
       hasCsp: boolean;
       hasHsts: boolean;
@@ -378,21 +401,86 @@ export interface UnifiedPageModel {
     content: number;
   };
   breakdown: {
+    id?: string;
     category: string;
     check: string;
     score: number;
     maxScore: number;
-    status: "passed" | "failed" | "warning";
+    status: "passed" | "failed" | "warning" | "unsupported";
+    severity?: "critical" | "high" | "medium" | "low" | "info";
     impact: string;
     measuredValue?: string;
+    expectedValue?: string;
+    evidence?: string;
     formula?: string;
     opportunity?: string;
     expectedImpact?: string;
+    suggestedFix?: string;
+    unsupportedReason?: string;
   }[];
   parsed: ParsedPage;
 }
 
+export type DiffClassification =
+  | "new"
+  | "newly_evaluated"
+  | "resolved"
+  | "persistent"
+  | "worsened"
+  | "improved"
+  | "measurement_variation"
+  | "unsupported";
+
+export interface DiffCheckItem {
+  id: string;
+  category: string;
+  check: string;
+  classification: DiffClassification;
+  prevStatus: "passed" | "warning" | "failed" | "unsupported" | "missing";
+  currStatus: "passed" | "warning" | "failed" | "unsupported" | "missing";
+  prevSeverity?: string;
+  currSeverity?: string;
+  prevMeasuredValue?: string;
+  currMeasuredValue?: string;
+  evidence?: string;
+  impact?: string;
+  suggestedFix?: string;
+  reason: string;
+}
+
+export interface CategoryScoreDelta {
+  prev: number | null;
+  curr: number | null;
+  delta: number | null;
+  comparable: boolean;
+  note?: string;
+}
+
+export type PerformanceSourceMethod = "psi" | "http_fallback" | "unavailable";
+
 export interface HistoryDiffReport {
+  prevAuditId: string;
+  currAuditId: string;
+  prevCreatedAt: string;
+  currCreatedAt: string;
+  prevUrl: string;
+  currUrl: string;
+  scopeCompatible: boolean;
+  scopeWarnings: string[];
+  legacyCompatibilityUsed?: boolean;
+  prevPerformanceMethod: PerformanceSourceMethod;
+  currPerformanceMethod: PerformanceSourceMethod;
+  performanceComparable: boolean;
+  scoreComparison: {
+    overall: CategoryScoreDelta;
+    seo: CategoryScoreDelta;
+    accessibility: CategoryScoreDelta;
+    security: CategoryScoreDelta;
+    content: CategoryScoreDelta;
+    performance: CategoryScoreDelta;
+  };
+  scoreDrivers: string[];
+  // Backward-compatible numeric deltas (0 when unavailable)
   scoreChange: {
     overall: number;
     seo: number;
@@ -401,6 +489,15 @@ export interface HistoryDiffReport {
     content: number;
     performance: number;
   };
+  newIssues: DiffCheckItem[];
+  newlyEvaluatedIssues: DiffCheckItem[];
+  resolvedIssues: DiffCheckItem[];
+  persistentIssues: DiffCheckItem[];
+  worsenedIssues: DiffCheckItem[];
+  improvedIssues: DiffCheckItem[];
+  measurementVariations: DiffCheckItem[];
+  unsupportedChecks: DiffCheckItem[];
+  // Backward-compatible summary lists
   regressions: {
     category: string;
     message: string;

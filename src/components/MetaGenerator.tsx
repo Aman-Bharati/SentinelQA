@@ -23,8 +23,8 @@ export function MetaGenerator({ result }: MetaGeneratorProps) {
     <div className="bg-ink-850/60 glass border border-ink-700 rounded-2xl p-6">
       <div className="flex items-center gap-2 mb-5">
         <Sparkles className="w-4 h-4 text-cyan-400" />
-        <h3 className="font-display font-semibold text-slate-100">AI Meta Tag Generator</h3>
-        <span className="text-xs text-slate-500">Auto-generated from your content</span>
+        <h3 className="font-display font-semibold text-slate-100">Suggested Meta Tags</h3>
+        <span className="text-xs text-slate-500">Generated from page headings &amp; content</span>
       </div>
 
       <div className="space-y-4">

@@ -1,3 +1,5 @@
+export const CRAWLER_USER_AGENT = "Mozilla/5.0 (compatible; SentinelQABot/1.0; +https://sentinelqa.com)";
+
 export const USER_AGENTS = [
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
@@ -25,6 +27,52 @@ export function isRateLimited(ip: string): boolean {
 
   limitInfo.count++;
   return limitInfo.count > MAX_REQUESTS_PER_WINDOW;
+}
+
+export interface RateLimitResult {
+  limited: boolean;
+  persistent: boolean;
+  fallbackUsed: boolean;
+}
+
+export async function checkPersistentRateLimit(
+  ip: string,
+  supabaseUrl?: string,
+  serviceRoleKey?: string,
+): Promise<RateLimitResult> {
+  if (!supabaseUrl || !serviceRoleKey) {
+    return { limited: isRateLimited(ip), persistent: false, fallbackUsed: true };
+  }
+
+  try {
+    const res = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/check_rate_limit`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": serviceRoleKey,
+        "Authorization": `Bearer ${serviceRoleKey}`,
+      },
+      body: JSON.stringify({
+        p_key: `ip:${ip}`,
+        p_limit: MAX_REQUESTS_PER_WINDOW,
+        p_window_seconds: Math.round(RATE_LIMIT_WINDOW_MS / 1000),
+      }),
+      signal: AbortSignal.timeout(2000),
+    });
+
+    if (res.ok) {
+      const limited = await res.json();
+      if (typeof limited === "boolean") {
+        return { limited, persistent: true, fallbackUsed: false };
+      }
+    }
+    console.warn(`[RateLimit] Persistent RPC returned HTTP ${res.status}; using per-isolate fallback.`);
+  } catch (err) {
+    console.warn("[RateLimit] Persistent RPC failed; using per-isolate fallback:", err);
+  }
+
+  // Best-effort per-isolate fallback to preserve availability during DB/RPC outage
+  return { limited: isRateLimited(ip), persistent: false, fallbackUsed: true };
 }
 
 export function normalizeUrl(input: string): string {

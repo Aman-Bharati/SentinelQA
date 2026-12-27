@@ -1,4 +1,4 @@
-import type { AnalysisResult } from "../types.ts";
+import type { AnalysisResult, WebsiteAudit, HistoryDiffReport, DiffCheckItem } from "../types.ts";
 import { STOP_WORDS } from "./analyzer.ts";
 
 function escapeHtml(text: string): string {
@@ -103,7 +103,7 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
       <a href="#scores">1. SEO Scores</a>
       <a href="#grades">2. SEO Grade Card</a>
       <a href="#serp">3. SERP Preview</a>
-      <a href="#meta-gen">4. AI Meta Tag Generator</a>
+      <a href="#meta-gen">4. Suggested Meta Tags</a>
       <a href="#content">5. Content Statistics</a>
       <a href="#meta">6. Meta Tags &amp; Technical Details</a>
       <a href="#words">7. Complete Word Frequency Report</a>
@@ -134,7 +134,7 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
         <h3>Technical Audit Contents</h3>
         <a href="#meta">1. Head Metadata &amp; Technical Details</a>
         <a href="#verification">2. Integration Verification Checklist</a>
-        <a href="#meta-gen">3. AI Optimizations &amp; Schema Generator</a>
+        <a href="#meta-gen">3. Suggested Optimizations &amp; Schema Generator</a>
         <a href="#structure">4. Heading Outline Structure</a>
       </div>
     `;
@@ -197,7 +197,7 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
       </div>
 
       <div class="section" id="meta-gen">
-        <h2><span class="num">4</span> AI Meta Tag Generator</h2>
+        <h2><span class="num">4</span> Suggested Meta Tags</h2>
         <p style="color:#64748b;font-size:13px;margin-bottom:16px;">Auto-generated optimized meta tags based on your page content. Copy these into your HTML.</p>
         <h3 style="font-size:14px;margin-bottom:8px;">Suggested Title (${result.metaSuggestions.suggestedTitle.length} chars)</h3>
         <p style="font-size:14px;color:#1e293b;margin-bottom:4px;">${escapeHtml(result.metaSuggestions.suggestedTitle)}</p>
@@ -430,7 +430,7 @@ export function generateReportHtml(result: AnalysisResult, layout: "complete" | 
       </div>
 
       <div class="section" id="meta-gen">
-        <h2><span class="num">3</span> AI Optimizations &amp; Schema Generator</h2>
+        <h2><span class="num">3</span> Suggested Code Fixes &amp; Schema Generator</h2>
         <h3 style="font-size:14px;margin-bottom:8px;">Schema.org JSON-LD (Org &amp; Website)</h3>
         <pre class="code-block">${escapeHtml(result.aiFixes.schemaJsonLd)}</pre>
         <h3 style="font-size:14px;margin:20px 0 8px;">Meta Snippet Output</h3>
@@ -578,6 +578,262 @@ export function downloadReport(result: AnalysisResult, layout: "complete" | "exe
   })();
   const dateStr = new Date().toISOString().slice(0, 10);
   const filename = `seo-report-${domain}-${layout}-${dateStr}.html`;
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export interface ComparisonReportOptions {
+  projectName?: string;
+  agencyName?: string;
+  agencyLogoUrl?: string;
+}
+
+function renderDiffItemsHtml(items: DiffCheckItem[], emptyText: string, badgeClass: string): string {
+  if (items.length === 0) {
+    return `<p class="empty">${escapeHtml(emptyText)}</p>`;
+  }
+  return `<ul class="diff-list">${items
+    .map(
+      (item) => `<li class="diff-item ${badgeClass}">
+        <div class="diff-head">
+          <strong>${escapeHtml(item.category)} &middot; ${escapeHtml(item.check)}</strong>
+          ${item.currSeverity ? `<span class="sev">${escapeHtml(item.currSeverity)}</span>` : ""}
+        </div>
+        <p>${escapeHtml(item.reason)}</p>
+        ${
+          item.prevMeasuredValue || item.currMeasuredValue
+            ? `<p class="meta-val">${item.prevMeasuredValue ? `Before: ${escapeHtml(item.prevMeasuredValue)}` : ""}${
+                item.prevMeasuredValue && item.currMeasuredValue ? " &rarr; " : ""
+              }${item.currMeasuredValue ? `After: ${escapeHtml(item.currMeasuredValue)}` : ""}</p>`
+            : ""
+        }
+        ${item.suggestedFix ? `<p class="fix">Recommended fix: ${escapeHtml(item.suggestedFix)}</p>` : ""}
+      </li>`,
+    )
+    .join("")}</ul>`;
+}
+
+export function generateComparisonReportHtml(
+  prevAudit: WebsiteAudit,
+  currAudit: WebsiteAudit,
+  diff: HistoryDiffReport,
+  options: ComparisonReportOptions = {},
+): string {
+  const domain = (() => {
+    try {
+      return new URL(currAudit.url).hostname.replace(/^www\./, "");
+    } catch {
+      return currAudit.url;
+    }
+  })();
+
+  const brandName = options.agencyName?.trim() || "SentinelQA";
+  const prevDate = new Date(prevAudit.created_at).toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const currDate = new Date(currAudit.created_at).toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  const scoreRows = [
+    { label: "Overall Quality", metric: diff.scoreComparison.overall },
+    { label: "SEO", metric: diff.scoreComparison.seo },
+    { label: "Accessibility", metric: diff.scoreComparison.accessibility },
+    { label: "Security", metric: diff.scoreComparison.security },
+    { label: "Content", metric: diff.scoreComparison.content },
+    {
+      label: `Performance (${
+        diff.currPerformanceMethod === "psi"
+          ? "PSI"
+          : diff.currPerformanceMethod === "http_fallback"
+            ? "HTTP Timings"
+            : "Unavailable"
+      })`,
+      metric: diff.scoreComparison.performance,
+    },
+  ]
+    .map(({ label, metric }) => {
+      const deltaStr =
+        metric.comparable && metric.delta !== null
+          ? metric.delta > 0
+            ? `+${metric.delta} pts`
+            : `${metric.delta} pts`
+          : "N/A";
+      const deltaColor =
+        metric.comparable && metric.delta !== null
+          ? metric.delta > 0
+            ? "#059669"
+            : metric.delta < 0
+              ? "#e11d48"
+              : "#64748b"
+          : "#64748b";
+      return `<tr>
+        <td><strong>${escapeHtml(label)}</strong></td>
+        <td class="num">${metric.prev !== null ? `${metric.prev}` : "N/A"}</td>
+        <td class="num">${metric.curr !== null ? `${metric.curr}` : "N/A"}</td>
+        <td class="num" style="color:${deltaColor};font-weight:700;">${escapeHtml(deltaStr)}</td>
+        <td>${escapeHtml(metric.note || (metric.comparable ? "Comparable" : "Not comparable"))}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const logoHtml =
+    options.agencyLogoUrl && /^https?:\/\//i.test(options.agencyLogoUrl)
+      ? `<img src="${escapeHtml(options.agencyLogoUrl)}" alt="${escapeHtml(brandName)}" style="max-height:36px;margin-bottom:8px;display:block;" />`
+      : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Client Comparison Report — ${escapeHtml(domain)}</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1e293b;background:#f8fafc;margin:0;padding:32px 16px;line-height:1.55;}
+    .wrap{max-width:900px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:36px;box-shadow:0 4px 20px rgba(15,23,42,0.06);}
+    .header{border-bottom:2px solid #0f172a;padding-bottom:18px;margin-bottom:24px;}
+    .header h1{margin:0 0 6px;font-size:24px;color:#0f172a;}
+    .sub{font-size:13px;color:#475569;margin:2px 0;}
+    h2{font-size:16px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin:26px 0 12px;}
+    table{width:100%;border-collapse:collapse;font-size:13px;}
+    th,td{padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:left;}
+    th{background:#f1f5f9;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#475569;}
+    .num{text-align:right;font-variant-numeric:tabular-nums;}
+    .note{font-size:12px;color:#64748b;margin-top:8px;}
+    .warn{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:12px 14px;font-size:13px;margin:14px 0;}
+    .diff-list{list-style:none;padding:0;margin:0;display:grid;gap:10px;}
+    .diff-item{border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;font-size:13px;}
+    .diff-item.resolved{background:#ecfdf5;border-color:#a7f3d0;}
+    .diff-item.worsened{background:#fff1f2;border-color:#fecdd3;}
+    .diff-item.new{background:#fffbeb;border-color:#fde68a;}
+    .diff-item.persistent{background:#f8fafc;border-color:#cbd5e1;}
+    .diff-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+    .sev{font-size:10px;text-transform:uppercase;padding:2px 6px;border-radius:999px;background:#e2e8f0;color:#334155;font-weight:700;}
+    .meta-val,.fix{font-size:12px;color:#475569;margin:4px 0 0;}
+    .empty{font-size:13px;color:#64748b;font-style:italic;}
+    .footer{margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;text-align:center;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      ${logoHtml}
+      <h1>Website Quality Comparison Report</h1>
+      <p class="sub"><strong>Prepared by:</strong> ${escapeHtml(brandName)}${options.projectName ? ` &middot; <strong>Project:</strong> ${escapeHtml(options.projectName)}` : ""}</p>
+      <p class="sub"><strong>Website:</strong> ${escapeHtml(currAudit.url)}</p>
+      <p class="sub"><strong>Comparison Period:</strong> ${escapeHtml(prevDate)} &rarr; ${escapeHtml(currDate)}</p>
+    </div>
+
+    ${
+      diff.scopeWarnings.length > 0
+        ? `<div class="warn"><strong>Scope &amp; Comparability Notice:</strong><br/>${diff.scopeWarnings
+            .map((w) => escapeHtml(w))
+            .join("<br/>")}</div>`
+        : ""
+    }
+
+    <h2>1. Score Comparison (Points)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th class="num">Baseline</th>
+          <th class="num">Current</th>
+          <th class="num">Change</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>${scoreRows}</tbody>
+    </table>
+    <p class="note">Technical SEO checks are diagnostic-only and excluded from the 5-pillar Overall Score. Unavailable categories are shown as N/A and never treated as 0.</p>
+
+    <h2>2. Summary of What Changed</h2>
+    ${
+      diff.scoreDrivers.length > 0
+        ? `<ul>${diff.scoreDrivers.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>`
+        : '<p class="empty">No major score drivers recorded.</p>'
+    }
+
+    <h2>3. Resolved Issues (${diff.resolvedIssues.length})</h2>
+    ${renderDiffItemsHtml(diff.resolvedIssues, "No previously flagged issues were confirmed resolved.", "resolved")}
+
+    <h2>4. Worsened Issues (${diff.worsenedIssues.length})</h2>
+    ${renderDiffItemsHtml(diff.worsenedIssues, "No worsened issues detected.", "worsened")}
+
+    <h2>5. Newly Evaluated Issues (Not Tested in Baseline: ${diff.newlyEvaluatedIssues.length})</h2>
+    ${renderDiffItemsHtml(
+      diff.newlyEvaluatedIssues,
+      "No newly evaluated issues.",
+      "new",
+    )}
+
+    <h2>6. Remaining (Persistent) Issues (${diff.persistentIssues.length})</h2>
+    ${renderDiffItemsHtml(diff.persistentIssues, "No persistent issues remaining.", "persistent")}
+
+    <h2>7. Important Technical Findings &amp; Metadata Shifts</h2>
+    ${
+      diff.metaChanges.titleChanged || diff.metaChanges.descChanged
+        ? `<ul>
+            ${diff.metaChanges.titleChanged ? `<li><strong>Title Tag Changed:</strong> "${escapeHtml(diff.metaChanges.prevTitle || "(Empty)")}" &rarr; "${escapeHtml(diff.metaChanges.currTitle || "(Empty)")}"</li>` : ""}
+            ${diff.metaChanges.descChanged ? `<li><strong>Meta Description Changed:</strong> "${escapeHtml(diff.metaChanges.prevDesc || "(Empty)")}" &rarr; "${escapeHtml(diff.metaChanges.currDesc || "(Empty)")}"</li>` : ""}
+          </ul>`
+        : '<p class="empty">No title or meta description changes detected.</p>'
+    }
+
+    <h2>8. Measurement Limitations &amp; Unsupported Checks (${diff.unsupportedChecks.length})</h2>
+    ${renderDiffItemsHtml(
+      diff.unsupportedChecks,
+      "All compared checks were supported in both audits.",
+      "persistent",
+    )}
+    ${
+      diff.measurementVariations.length > 0
+        ? `<p class="note">${diff.measurementVariations.length} minor performance timing fluctuation(s) within normal tolerance were suppressed to avoid false regressions.</p>`
+        : ""
+    }
+
+    <div class="footer">
+      Generated by ${escapeHtml(brandName)} &middot; Report generated ${escapeHtml(formatDate())}
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export function downloadComparisonReport(
+  prevAudit: WebsiteAudit,
+  currAudit: WebsiteAudit,
+  diff: HistoryDiffReport,
+  options: ComparisonReportOptions = {},
+): void {
+  const html = generateComparisonReportHtml(prevAudit, currAudit, diff, options);
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+
+  const domain = (() => {
+    try {
+      return new URL(currAudit.url).hostname.replace(/^www\./, "");
+    } catch {
+      return "site";
+    }
+  })();
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const filename = `sentinelqa-comparison-${domain}-${dateStr}.html`;
 
   const a = document.createElement("a");
   a.href = url;

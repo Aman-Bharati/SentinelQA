@@ -20,16 +20,14 @@ export function DashboardLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = [
-    { id: "projects", label: "My Websites", icon: Globe },
-    { id: "history", label: "All Audit History", icon: History },
+    { id: "projects", label: "Projects", icon: Globe },
+    { id: "history", label: "Audit History", icon: History },
   ] as const;
 
   return (
     <div className="min-h-screen bg-ink-900 text-slate-200 flex relative overflow-hidden">
-      {/* Background gradients */}
-      <div className="fixed inset-0 grid-bg pointer-events-none" />
-      <div className="fixed top-0 left-1/4 w-[600px] h-[600px] bg-cyan-500/5 rounded-full blur-[120px] pointer-events-none" />
-      <div className="fixed bottom-0 right-1/4 w-[500px] h-[500px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none" />
+      {/* Subtle background grid */}
+      <div className="fixed inset-0 grid-bg pointer-events-none opacity-60" />
 
       {/* Sidebar for Desktop */}
       <aside className="hidden md:flex flex-col w-64 bg-ink-950/80 border-r border-ink-800/60 glass shrink-0 relative z-20">
@@ -75,7 +73,7 @@ export function DashboardLayout({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-slate-200 truncate">{user?.email}</p>
-              <p className="text-[10px] text-slate-500">Developer Account</p>
+              <p className="text-[10px] text-slate-500">Agency / Developer</p>
             </div>
           </div>
           <button

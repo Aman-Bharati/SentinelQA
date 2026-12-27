@@ -63,6 +63,23 @@ function App() {
     }
   }, []);
 
+  // Ensure public share pages carry noindex, nofollow directives
+  useEffect(() => {
+    const metaId = "sentinelqa-share-robots";
+    let meta = document.getElementById(metaId) as HTMLMetaElement | null;
+    if (isPublicShare) {
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.id = metaId;
+        meta.name = "robots";
+        document.head.appendChild(meta);
+      }
+      meta.content = "noindex, nofollow";
+    } else if (meta) {
+      meta.remove();
+    }
+  }, [isPublicShare]);
+
   const handleClearAudit = () => {
     setSelectedAudit(null);
     setIsPublicShare(false);
@@ -165,6 +182,8 @@ function App() {
           bigrams: scores.analysis.bigrams,
           trigrams: scores.analysis.trigrams,
           breakdown: scores.breakdown,
+          confidence: scores.confidence,
+          scoringMetadata: scores.scoringMetadata,
           securityHeaders: parsed.securityHeaders || {
             hasCsp: false,
             hasHsts: false,
@@ -216,6 +235,13 @@ function App() {
         if (!user || !isSupabaseConfigured) {
           throw new Error("You must be logged in to run site-wide website audits.");
         }
+        if (projectId) {
+          // Expire stale active crawl jobs (>10 min) atomically via RPC before creating a new job
+          await supabase.rpc("expire_stale_crawl_jobs", {
+            p_project_id: projectId,
+            p_max_age_minutes: 10,
+          });
+        }
         const { data, error: jobErr } = await supabase
           .from("crawl_jobs")
           .insert({
@@ -225,7 +251,12 @@ function App() {
           })
           .select()
           .single();
-        if (jobErr) throw jobErr;
+        if (jobErr) {
+          if (jobErr.code === "23505") {
+            throw new Error("A site-wide crawl is already in progress for this project. Please wait for it to finish.");
+          }
+          throw jobErr;
+        }
         jobId = data.id;
         setCrawlProgress({
           status: "pending",
@@ -345,7 +376,9 @@ function App() {
         const finalAcc = Math.round(avgScores.acc / pageCount);
         const finalSec = Math.round(avgScores.sec / pageCount);
         const finalContent = Math.round(avgScores.content / pageCount);
-        const finalOverall = Math.round(finalSeo * 0.35 + finalAcc * 0.25 + finalSec * 0.20 + finalContent * 0.20);
+        const finalOverall = finalPerf !== null
+          ? Math.round(finalSeo * 0.30 + finalAcc * 0.20 + finalSec * 0.20 + finalContent * 0.15 + finalPerf * 0.15)
+          : Math.round((finalSeo * 30 + finalAcc * 20 + finalSec * 20 + finalContent * 15) / 85);
 
         if (!results || results.length === 0) {
           throw new Error("No crawled pages were returned for this site-wide crawl.");
@@ -364,10 +397,14 @@ function App() {
           combinedText += " " + pageText;
         }
 
+        const isPartialAudit = typeof jobDetails.total_pages === "number" &&
+          typeof jobDetails.crawled_pages === "number" &&
+          jobDetails.crawled_pages < jobDetails.total_pages;
+
         const baseScores = computeQualityScores({
           ...parsedBaseline,
           visibleText: combinedText,
-        });
+        }, { isPartialAudit });
 
         const scores = {
           overall_score: finalOverall,
@@ -377,7 +414,13 @@ function App() {
           content_score: finalContent,
           performance_score: finalPerf,
           analysis: baseScores.analysis,
-          breakdown: baseScores.breakdown
+          breakdown: baseScores.breakdown,
+          confidence: baseScores.confidence,
+          scoringMetadata: {
+            ...baseScores.scoringMetadata,
+            performanceIncluded: finalPerf !== null,
+            categoriesEvaluated: finalPerf !== null ? 5 : 4,
+          },
         };
 
         const saved = await saveAudit(url, projectId, scores, parsedBaseline);
@@ -450,6 +493,9 @@ function App() {
         topKeywords: scores.analysis.topKeywords,
         bigrams: scores.analysis.bigrams,
         trigrams: scores.analysis.trigrams,
+        breakdown: scores.breakdown,
+        confidence: scores.confidence,
+        scoringMetadata: scores.scoringMetadata,
         securityHeaders: parsed.securityHeaders || {
           hasCsp: false,
           hasHsts: false,

@@ -16,8 +16,8 @@ export function LoadingState() {
       </div>
 
       {/* Stat cards skeleton */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
           <div key={i} className="bg-ink-850/60 border border-ink-700 rounded-xl p-4 h-24 animate-shimmer" />
         ))}
       </div>
@@ -32,7 +32,7 @@ export function LoadingState() {
       <div className="text-center py-4">
         <div className="inline-flex items-center gap-3 text-slate-400">
           <div className="w-5 h-5 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin-slow" />
-          <span className="font-display text-sm">Crawling page and analyzing content…</span>
+          <span className="font-display text-sm">Fetching static HTML, inspecting security &amp; accessibility headers, and computing scores…</span>
         </div>
       </div>
     </div>

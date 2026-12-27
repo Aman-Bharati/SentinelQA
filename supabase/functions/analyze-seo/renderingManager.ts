@@ -1,4 +1,4 @@
-import { validateUrlSafe, getRandomUserAgent } from "./securityGateway.ts";
+import { validateUrlSafe, CRAWLER_USER_AGENT } from "./securityGateway.ts";
 
 export interface RenderOptions {
   timeoutMs?: number;
@@ -23,6 +23,57 @@ export interface RenderResult {
 export interface IRenderer {
   id: string;
   render(url: string, options: RenderOptions): Promise<RenderResult>;
+}
+
+const MAX_HTML_BYTES = 5 * 1024 * 1024; // 5 MB cap per fetched HTML document
+
+function isSupportedHtmlContentType(contentType: string): boolean {
+  const lower = (contentType || "").toLowerCase();
+  if (!lower) return true;
+  return lower.includes("text/html") || lower.includes("application/xhtml+xml");
+}
+
+async function readResponseWithLimit(response: Response, maxBytes: number): Promise<string> {
+  const contentLengthHeader = response.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declared = parseInt(contentLengthHeader, 10);
+    if (!Number.isNaN(declared) && declared > maxBytes) {
+      throw new Error(`Response body (${declared} bytes) exceeds 5 MB HTML size limit.`);
+    }
+  }
+
+  if (!response.body) {
+    const text = await response.text();
+    if (text.length > maxBytes) {
+      throw new Error(`Response body exceeds 5 MB HTML size limit.`);
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error(`Response body exceeded 5 MB HTML size limit.`);
+      }
+      chunks.push(value);
+    }
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(combined);
 }
 
 // -------------------------------------------------------------
@@ -52,7 +103,7 @@ export class HTTPRenderer implements IRenderer {
       try {
         const response = await fetch(url, {
           headers: {
-            "User-Agent": options.userAgent || getRandomUserAgent(),
+            "User-Agent": options.userAgent || CRAWLER_USER_AGENT,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5",
             "Accept-Language": "en-US,en;q=0.9",
             "Cache-Control": "no-cache",
@@ -70,6 +121,10 @@ export class HTTPRenderer implements IRenderer {
           throw new Error(finalSafe.error || "Blocked redirect destination (SSRF prevention)");
         }
 
+        if (!isSupportedHtmlContentType(contentType)) {
+          throw new Error(`Unsupported content type (${contentType}): only HTML pages can be audited.`);
+        }
+
         const headers: Record<string, string> = {};
         response.headers.forEach((val, key) => {
           headers[key.toLowerCase()] = val;
@@ -81,7 +136,7 @@ export class HTTPRenderer implements IRenderer {
           ? response.headers.getSetCookie()
           : (response.headers.get("set-cookie") ? [response.headers.get("set-cookie")!] : []);
 
-        const html = await response.text();
+        const html = await readResponseWithLimit(response, MAX_HTML_BYTES);
         const loadTimeMs = Math.round(performance.now() - startTime);
 
         return {
@@ -166,7 +221,7 @@ export class PlaywrightRenderer implements IRenderer {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "User-Agent": options.userAgent || getRandomUserAgent()
+          "User-Agent": options.userAgent || CRAWLER_USER_AGENT
         },
         body: JSON.stringify(
           serviceUrl.includes("browserless.io")

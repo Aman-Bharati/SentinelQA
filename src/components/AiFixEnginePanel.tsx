@@ -13,7 +13,7 @@ export function AiFixEnginePanel({ aiFixes }: AiFixEnginePanelProps) {
   if (!aiFixes) {
     return (
       <div className="bg-ink-850/60 glass border border-ink-700 rounded-2xl p-6 text-center">
-        <p className="text-sm text-slate-500 font-medium">No AI suggestions generated. Run a website quality audit first.</p>
+        <p className="text-sm text-slate-500 font-medium">No suggested code fixes generated. Run a website quality audit first.</p>
       </div>
     );
   }
@@ -85,30 +85,27 @@ export const metadata = {
 
   return (
     <div className="space-y-6">
-      {/* Premium Hero Banner */}
-      <div className="bg-gradient-to-r from-cyan-950/40 via-purple-950/20 to-ink-850/60 glass border border-ink-700 rounded-2xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/5 rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-500/5 rounded-full blur-3xl -ml-12 -mb-12 pointer-events-none"></div>
-
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500/20 to-purple-500/20 border border-cyan-500/30 flex items-center justify-center animate-pulse">
-              <Sparkles className="w-6 h-6 text-cyan-400" />
+      {/* Header Banner */}
+      <div className="bg-ink-850/70 glass border border-ink-700 rounded-2xl p-6 shadow-lg">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 text-cyan-400" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-display font-bold text-slate-50">AI Fix Engine</h3>
-                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">
-                  Ready-to-Deploy
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-display font-bold text-slate-50">Suggested Code Fixes</h3>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase bg-cyan-500/10 border border-cyan-500/25 text-cyan-300">
+                  Manual Copy-Paste Snippets
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Context-aware code improvements tailored to your crawled headings, tags, and keywords.
+              <p className="text-xs text-slate-400 mt-1">
+                Review these suggested snippets and apply them manually to your codebase or CMS — SentinelQA does not modify your website automatically.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {copyButton(aiFixes.metaTagsCode, "full-head-bundle", "Copy Entire <head> Bundle")}
           </div>
         </div>

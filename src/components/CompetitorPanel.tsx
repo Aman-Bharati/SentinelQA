@@ -262,7 +262,7 @@ export function CompetitorPanel({ projectId, latestAudit }: CompetitorPanelProps
       if (comp.hasSchema && !mainScorecard.hasSchema) {
         gaps.push({
           title: `Schema tags gap vs. ${compDomain}`,
-          desc: `${compDomain} deploys structural schema markup for richer search results. Generate organizational schemas via the AI Fix Engine.`,
+          desc: `${compDomain} deploys structural schema markup for richer search results. Generate organizational schemas via Suggested Code Fixes.`,
           type: "warning",
         });
       }
@@ -290,7 +290,7 @@ export function CompetitorPanel({ projectId, latestAudit }: CompetitorPanelProps
     if (beatsAllOverall) {
       gaps.push({
         title: "Quality Leader in Niche!",
-        desc: "Your overall quality scores exceed all tracked competitors. Run automated schedules to protect your rankings.",
+        desc: "Your overall quality scores exceed all tracked competitors. Re-run audits after site updates to protect your rankings.",
         type: "success",
       });
     }

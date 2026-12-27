@@ -10,13 +10,15 @@ import { supabase, isSupabaseConfigured } from "../lib/supabase";
 
 interface ExportModalProps {
   audit: WebsiteAudit;
+  isPublicShare?: boolean;
   onClose: () => void;
 }
 
-export function ExportModal({ audit, onClose }: ExportModalProps) {
+export function ExportModal({ audit, isPublicShare = false, onClose }: ExportModalProps) {
   const [agencyName, setAgencyName] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [copied, setCopied] = useState(false);
+  const [isPublicState, setIsPublicState] = useState<boolean>(Boolean(audit.is_public));
   const [shareError, setShareError] = useState<string | null>(null);
   const [layout, setLayout] = useState<"complete" | "executive" | "technical">("complete");
   // Payments/subscriptions currently disabled — uncomment for future use:
@@ -119,12 +121,31 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
         setShareError("Failed to enable public sharing for this audit.");
         return;
       }
+      setIsPublicState(true);
     }
 
     const shareUrl = `${window.location.origin}/share/audit/${audit.id}`;
     await navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleRevokeLink = async () => {
+    setShareError(null);
+    if (!audit.id || audit.id === "demo-audit-id") return;
+
+    if (isSupabaseConfigured) {
+      const { error: revokeErr } = await supabase
+        .from("website_audits")
+        .update({ is_public: false })
+        .eq("id", audit.id);
+
+      if (revokeErr) {
+        setShareError("Failed to revoke public sharing for this audit.");
+        return;
+      }
+    }
+    setIsPublicState(false);
   };
 
   const handleDownloadHtml = () => {
@@ -153,7 +174,8 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
 
           {/* Body */}
           <div className="p-6 space-y-6">
-            {/* White label settings */}
+            {/* White label settings (owner only) */}
+            {!isPublicShare && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
@@ -198,6 +220,7 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
                 </div>
               </div>
             </div>
+            )}
 
             <div className="w-full h-[1px] bg-ink-800"></div>
 
@@ -255,22 +278,36 @@ export function ExportModal({ audit, onClose }: ExportModalProps) {
                 <span className="text-[10px] text-slate-500 mt-1">Save Professional PDF</span>
               </button>
 
-              {/* Share Link */}
-              <button
-                onClick={handleCopyLink}
-                className="flex flex-col items-center justify-center p-4 bg-ink-900/60 hover:bg-cyan-500/5 border border-ink-800 hover:border-cyan-500/30 rounded-xl group transition-all"
-              >
-                <div className="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center mb-3">
-                  {copied ? (
-                    <Check className="w-5 h-5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
-                  )}
-                </div>
-                <span className="text-xs font-semibold text-slate-200">{copied ? "Copied!" : "Share Link"}</span>
-                <span className="text-[10px] text-slate-500 mt-1">Copy Share URL</span>
-              </button>
+              {/* Share Link (owner only) */}
+              {!isPublicShare && (
+                <button
+                  onClick={handleCopyLink}
+                  className="flex flex-col items-center justify-center p-4 bg-ink-900/60 hover:bg-cyan-500/5 border border-ink-800 hover:border-cyan-500/30 rounded-xl group transition-all"
+                >
+                  <div className="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center mb-3">
+                    {copied ? (
+                      <Check className="w-5 h-5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
+                    )}
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200">{copied ? "Copied!" : "Share Link"}</span>
+                  <span className="text-[10px] text-slate-500 mt-1">Copy Share URL</span>
+                </button>
+              )}
             </div>
+            {!isPublicShare && isPublicState && (
+              <div className="flex items-center justify-between p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs">
+                <span className="text-amber-200">Public link is currently active.</span>
+                <button
+                  type="button"
+                  onClick={handleRevokeLink}
+                  className="font-semibold text-rose-400 hover:text-rose-300 underline"
+                >
+                  Revoke Public Access
+                </button>
+              </div>
+            )}
             {shareError && (
               <p className="text-xs text-rose-400 text-center">{shareError}</p>
             )}

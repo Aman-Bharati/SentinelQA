@@ -1,4 +1,5 @@
 import type { ParsedPage, VerificationCheck, ConfidenceScore } from "../../types.ts";
+import { computeCanonicalScores } from "../../../supabase/functions/analyze-seo/scoreCalculator.ts";
 
 export function generateVerificationChecks(parsed: ParsedPage, readabilityScore: number): VerificationCheck[] {
   const checks: VerificationCheck[] = [];
@@ -177,82 +178,6 @@ export function generateVerificationChecks(parsed: ParsedPage, readabilityScore:
   return checks;
 }
 
-export function calculateConfidence(parsed: ParsedPage, verificationChecks: VerificationCheck[]): ConfidenceScore {
-  const factors: ConfidenceScore["factors"] = [];
-  let score = 100;
-
-  const statusCodeNum = typeof parsed.statusCode === "number" ? parsed.statusCode : 0;
-  const contentTypeStr = parsed.contentType || "";
-  const wordCountNum = typeof parsed.wordCount === "number" ? parsed.wordCount : 0;
-  const htmlLengthNum = typeof parsed.rawHtmlLength === "number" ? parsed.rawHtmlLength : 0;
-
-  // Factor 1: HTTP status
-  if (statusCodeNum >= 200 && statusCodeNum < 300) {
-    factors.push({ label: "Page fetched successfully", status: "good", detail: `HTTP ${statusCodeNum}` });
-  } else if (statusCodeNum >= 300 && statusCodeNum < 400) {
-    factors.push({ label: "Page redirected", status: "warning", detail: `HTTP ${statusCodeNum}- followed redirect` });
-    score -= 5;
-  } else {
-    factors.push({ label: "Non-OK HTTP status", status: "bad", detail: statusCodeNum ? `HTTP ${statusCodeNum}` : "N/A" });
-    score -= 20;
-  }
-
-  // Factor 2: Content type
-  if (contentTypeStr.includes("text/html")) {
-    factors.push({ label: "Valid HTML content", status: "good", detail: contentTypeStr });
-  } else {
-    factors.push({ label: "Non-HTML content type", status: "warning", detail: contentTypeStr || "N/A" });
-    score -= 10;
-  }
-
-  // Factor 3: Content extraction
-  if (wordCountNum >= 100) {
-    factors.push({ label: "Sufficient content extracted", status: "good", detail: `${wordCountNum} words found` });
-  } else if (wordCountNum >= 30) {
-    factors.push({ label: "Limited content extracted", status: "warning", detail: `Only ${wordCountNum} words- results may be incomplete` });
-    score -= 15;
-  } else {
-    factors.push({ label: "Very little content extracted", status: "bad", detail: `Only ${wordCountNum} words- analysis unreliable` });
-    score -= 35;
-  }
-
-  // Factor 4: SPA rendering
-  if (parsed.isClientRendered) {
-    factors.push({ label: "Client-side rendered SPA", status: "bad", detail: "Server returned minimal HTML- body content not fully analyzed" });
-    score -= 30;
-  } else {
-    factors.push({ label: "Server-rendered HTML", status: "good", detail: "Full content available for analysis" });
-  }
-
-  // Factor 5: Raw HTML size
-  if (htmlLengthNum > 5000) {
-    factors.push({ label: "Substantial HTML payload", status: "good", detail: `${(htmlLengthNum / 1024).toFixed(1)} KB` });
-  } else if (htmlLengthNum > 1000) {
-    factors.push({ label: "Small HTML payload", status: "warning", detail: `${(htmlLengthNum / 1024).toFixed(1)} KB` });
-    score -= 5;
-  } else {
-    factors.push({ label: "Very small HTML", status: "bad", detail: `${htmlLengthNum} bytes` });
-    score -= 15;
-  }
-
-  // Factor 6: Verification pass rate
-  const passedChecks = verificationChecks.filter((c) => c.passed).length;
-  const passRate = verificationChecks.length > 0 ? (passedChecks / verificationChecks.length) * 100 : 0;
-  if (passRate >= 80) {
-    factors.push({ label: "High verification pass rate", status: "good", detail: `${passedChecks}/${verificationChecks.length} checks passed` });
-  } else if (passRate >= 50) {
-    factors.push({ label: "Moderate verification pass rate", status: "warning", detail: `${passedChecks}/${verificationChecks.length} checks passed` });
-    score -= 5;
-  } else {
-    factors.push({ label: "Low verification pass rate", status: "bad", detail: `${passedChecks}/${verificationChecks.length} checks passed` });
-    score -= 10;
-  }
-
-  score = Math.max(0, Math.min(100, score));
-
-  let label = "High";
-  if (score < 50) label = "Low";
-  else if (score < 75) label = "Medium";
-
-  return { score, label, factors };
+export function calculateConfidence(parsed: ParsedPage): ConfidenceScore {
+  return computeCanonicalScores(parsed).confidence;
 }
