@@ -13,7 +13,7 @@ Audit  →  Fix  →  Re-Audit  →  Compare  →  Share Client Report
 ## Key Capabilities
 
 - **Instant & Project-Based Audits:** Run anonymous single-URL audits or sign in to organize client websites as Projects, maintain audit history, and run site-wide crawls (up to 250 pages via link discovery + `sitemap.xml`).
-- **Unified 5-Pillar Scoring Engine:** Deterministic scoring across **SEO (30%)**, **Accessibility (20%)**, **Security (20%)**, **Content (15%)**, and **Performance (15%)** — with automatic renormalization when Performance is unavailable (`N/A`) and zero fabricated scores for unsupported checks. **Technical SEO** is presented separately as diagnostic-only.
+- **Unified 5-Pillar Scoring Engine:** Deterministic scoring across **SEO (30%)**, **Accessibility (20%)**, **Security (20%)**, **Content (15%)**, and **Performance (15%)** - with automatic renormalization when Performance is unavailable (`N/A`) and zero fabricated scores for unsupported checks. **Technical SEO** is presented separately as diagnostic-only.
 - **Honest Confidence & Scope Transparency:** Calculates audit confidence from fetch status, evidence completeness, and static HTML vs. JavaScript-rendered SPA limitations. Optional headless-browser rendering (`PLAYWRIGHT_SERVICE_URL`, including Browserless) is supported for client-rendered SPAs.
 - **Re-Audit Regression Comparison:** Compares compatible snapshots using stable check IDs to classify **Worsened**, **New / Newly Evaluated**, **Resolved**, **Improved**, **Persistent**, **Unsupported**, and **Measurement Variation** (suppressing minor network timing noise).
 - **Client-Ready Reporting & Revocable Sharing:** Export standalone HTML reports, printable PDFs, and client comparison reports (`noindex, nofollow`, no internal IDs/secrets), or share read-only `/share/audit/:id` links with one-click revocation.
@@ -56,8 +56,8 @@ npx supabase functions deploy analyze-seo --project-ref <your-dev-project-ref>
 ```
 
 Optional Edge Function secrets (`npx supabase secrets set --project-ref <your-dev-project-ref> ...`):
-- `PLAYWRIGHT_SERVICE_URL` — Headless browser endpoint (e.g., Browserless `/content?token=...` or self-hosted Playwright) for rendering JS SPAs
-- `PAGESPEED_API_KEY` — Google PageSpeed Insights API key for synthetic Core Web Vitals (falls back to HTTP crawl timings when unavailable)
+- `PLAYWRIGHT_SERVICE_URL` - Headless browser endpoint (e.g., Browserless `/content?token=...` or self-hosted Playwright) for rendering JS SPAs
+- `PAGESPEED_API_KEY` - Google PageSpeed Insights API key for synthetic Core Web Vitals (falls back to HTTP crawl timings when unavailable)
 
 ### 5. Run Locally
 ```bash
@@ -89,4 +89,4 @@ npm run dev
 
 ## License
 
-Private / Proprietary — SentinelQA.
+Private / Proprietary - SentinelQA.
