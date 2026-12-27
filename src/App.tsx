@@ -13,6 +13,8 @@ import type { ParsedPage, WebsiteAudit } from "./types";
 import type { User } from "@supabase/supabase-js";
 
 const EDGE_FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/analyze-seo`;
+const ANON_AUDIT_USED_KEY = "sentinelqa_anon_audit_used";
+const PENDING_GUEST_AUDIT_KEY = "sentinelqa_pending_guest_audit";
 
 
 
@@ -25,6 +27,13 @@ function App() {
   const [activeTab, setActiveTab] = useState<"projects" | "history" | "methodology">("projects");
   const [user, setUser] = useState<User | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [anonAuditUsed, setAnonAuditUsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ANON_AUDIT_USED_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const [crawlProgress, setCrawlProgress] = useState<{
     status: string;
     crawled: number;
@@ -144,11 +153,46 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      fetchHistory();
-    } else {
+    if (!user) {
       setHistoryAudits([]);
+      return;
     }
+
+    (async () => {
+      try {
+        const rawPending = localStorage.getItem(PENDING_GUEST_AUDIT_KEY);
+        if (rawPending && isSupabaseConfigured) {
+          localStorage.removeItem(PENDING_GUEST_AUDIT_KEY);
+          const pending = JSON.parse(rawPending) as WebsiteAudit;
+          const { data: savedGuest, error: saveErr } = await supabase
+            .from("website_audits")
+            .insert({
+              user_id: user.id,
+              project_id: null,
+              url: pending.url,
+              overall_score: pending.overall_score,
+              seo_score: pending.seo_score,
+              accessibility_score: pending.accessibility_score,
+              security_score: pending.security_score,
+              content_score: pending.content_score,
+              performance_score: pending.performance_score,
+              audit_data: pending.audit_data,
+              insights: pending.insights,
+            })
+            .select()
+            .single();
+
+          if (!saveErr && savedGuest) {
+            setSelectedAudit(savedGuest as WebsiteAudit);
+            setActiveTab("history");
+          }
+        }
+      } catch (err) {
+        console.warn("[Auth] Failed to persist pending guest audit:", err);
+      } finally {
+        fetchHistory();
+      }
+    })();
   }, [user, fetchHistory]);
 
   const saveAudit = async (
@@ -224,6 +268,12 @@ function App() {
   };
 
   const handleAnalyze = async (url: string, projectId: string | null = null, siteWide: boolean = false) => {
+    if (!user && anonAuditUsed) {
+      setError("You have already used your 1 free guest audit. Please sign in or create an account to run more audits.");
+      setIsAuthModalOpen(true);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setSelectedAudit(null);
@@ -454,7 +504,15 @@ function App() {
           setSelectedAudit(constructLocalAudit(parsed.finalUrl, scores, parsed, projectId));
         }
       } else {
-        setSelectedAudit(constructLocalAudit(parsed.finalUrl, scores, parsed, null));
+        const localAudit = constructLocalAudit(parsed.finalUrl, scores, parsed, null);
+        try {
+          localStorage.setItem(ANON_AUDIT_USED_KEY, "true");
+          localStorage.setItem(PENDING_GUEST_AUDIT_KEY, JSON.stringify(localAudit));
+        } catch {
+          // ignore storage errors
+        }
+        setAnonAuditUsed(true);
+        setSelectedAudit(localAudit);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to analyze website";
@@ -579,6 +637,8 @@ function App() {
                 audit={selectedAudit}
                 onBack={handleClearAudit}
                 isPublicShare={isPublicShare}
+                isAuthenticated={Boolean(user)}
+                onRequireAuth={() => setIsAuthModalOpen(true)}
                 onStartOwnAudit={handleClearAudit}
               />
             ) : (
@@ -664,6 +724,8 @@ function App() {
                     audit={selectedAudit}
                     onBack={handleClearAudit}
                     isPublicShare={isPublicShare}
+                    isAuthenticated={Boolean(user)}
+                    onRequireAuth={() => setIsAuthModalOpen(true)}
                     onStartOwnAudit={handleClearAudit}
                   />
                 </div>
@@ -686,7 +748,25 @@ function App() {
 
                   {/* Input */}
                   <div className="max-w-2xl mx-auto mb-12">
-                    <UrlInput onAnalyze={(url) => handleAnalyze(url, null)} loading={loading} error={error} />
+                    {anonAuditUsed ? (
+                      <div className="bg-ink-850/70 glass border border-cyan-500/30 rounded-2xl p-6 text-center space-y-3">
+                        <p className="text-sm font-semibold text-slate-100">
+                          Free guest audit used
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          You have already run 1 free audit without an account. Sign in or create a free account to audit more websites, save projects, and export reports.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setIsAuthModalOpen(true)}
+                          className="inline-flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-emerald-500 text-ink-950 font-semibold text-xs px-5 py-2.5 rounded-xl hover:brightness-110 transition-all"
+                        >
+                          Sign In / Create Account
+                        </button>
+                      </div>
+                    ) : (
+                      <UrlInput onAnalyze={(url) => handleAnalyze(url, null)} loading={loading} error={error} />
+                    )}
                   </div>
 
                   {/* Feature highlights */}

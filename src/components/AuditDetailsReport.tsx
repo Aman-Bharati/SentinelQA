@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { ArrowLeft, Globe, Sparkles, Share2, ListChecks, ChevronDown, ChevronRight, Info } from "lucide-react";
+import { ArrowLeft, Globe, Sparkles, Share2, ListChecks, ChevronDown, ChevronRight, Info, Lock } from "lucide-react";
 import type { WebsiteAudit } from "../types";
 import { ScoreGauge } from "./ScoreGauge";
 import { SerpPreview } from "./SerpPreview";
@@ -24,10 +24,19 @@ interface AuditDetailsReportProps {
   audit: WebsiteAudit;
   onBack: () => void;
   isPublicShare?: boolean;
+  isAuthenticated?: boolean;
+  onRequireAuth?: () => void;
   onStartOwnAudit?: () => void;
 }
 
-export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onStartOwnAudit }: AuditDetailsReportProps) {
+export function AuditDetailsReport({
+  audit,
+  onBack,
+  isPublicShare = false,
+  isAuthenticated = true,
+  onRequireAuth,
+  onStartOwnAudit,
+}: AuditDetailsReportProps) {
   const [activeTab, setActiveTab] = useState<"overview" | "seo" | "accessibility" | "security" | "content" | "structure" | "performance" | "technical_seo" | "ai_fixes">("overview");
 
   const [showExportModal, setShowExportModal] = useState(false);
@@ -267,11 +276,17 @@ export function AuditDetailsReport({ audit, onBack, isPublicShare = false, onSta
               Audited at {new Date(created_at).toLocaleString()}
             </p>
             <button
-              onClick={() => setShowExportModal(true)}
+              onClick={() => {
+                if (!isAuthenticated) {
+                  onRequireAuth?.();
+                  return;
+                }
+                setShowExportModal(true);
+              }}
               className="flex items-center gap-1.5 bg-ink-850 hover:bg-cyan-500/10 border border-ink-700/60 hover:border-cyan-500/30 text-slate-300 hover:text-cyan-400 font-semibold text-xs px-3.5 py-2 rounded-xl transition-all active:scale-95 duration-200"
             >
-              <Share2 className="w-3.5 h-3.5" />
-              Export Report
+              {isAuthenticated ? <Share2 className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5 text-cyan-400" />}
+              {isAuthenticated ? "Export Report" : "Sign in to Export"}
             </button>
           </div>
         </div>

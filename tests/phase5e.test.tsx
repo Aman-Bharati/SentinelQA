@@ -295,4 +295,23 @@ describe("Phase 5E UX & Usability Improvements", () => {
     render(<LoadingState />);
     expect(screen.getByText(/Fetching static HTML, inspecting security & accessibility headers/i)).toBeInTheDocument();
   });
+
+  it("gates Export Report behind authentication when isAuthenticated is false", () => {
+    const audit = makeAudit();
+    const onRequireAuth = vi.fn();
+
+    render(
+      <AuditDetailsReport
+        audit={audit}
+        onBack={() => {}}
+        isAuthenticated={false}
+        onRequireAuth={onRequireAuth}
+      />,
+    );
+
+    const exportBtn = screen.getByRole("button", { name: /Sign in to Export/i });
+    fireEvent.click(exportBtn);
+    expect(onRequireAuth).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Export & Share Audit Report/i)).not.toBeInTheDocument();
+  });
 });
